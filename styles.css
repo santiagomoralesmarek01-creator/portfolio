@@ -827,7 +827,28 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; }
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--bola-color) 18%, transparent);
   transition: background .4s ease, box-shadow .4s ease;
   will-change: transform;
+  /* Se arrastra para subir y bajar por la página. */
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
 }
+/* Zona para agarrarla más grande que la bola, y el riel también se puede tocar. */
+.bola::before {
+  content: "";
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+}
+.bola:focus-visible { outline: 2px solid var(--bola-color); outline-offset: 6px; }
+.recorrido-riel::before {
+  content: "";
+  position: absolute;
+  inset: 0 -10px;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: none;
+}
+.arrastrando-riel, .arrastrando-riel * { cursor: grabbing !important; user-select: none; }
 
 /* Bola 3D (bola3d.js): un lienzo angosto sobre el riel; cuando está lista, reemplaza a la plana. */
 .bola-3d {
@@ -838,7 +859,7 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; }
   height: calc(100% + 56px);
   pointer-events: none;
 }
-.recorrido.con-3d .bola { opacity: 0; }
+.recorrido.con-3d .bola { background: transparent; box-shadow: none; }
 
 /* En pantallas angostas queda como un indicador discreto en el borde derecho, sin etiquetas. */
 @media (max-width: 1359px) {

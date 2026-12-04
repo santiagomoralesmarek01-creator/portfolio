@@ -175,6 +175,7 @@ function recorrido() {
   let y = 0; // posición de la bola en px
   let v = 0; // velocidad
   let animando = false;
+  let arrastrando = false; // mientras se arrastra, la bola va pegada al dedo o al mouse
   let tramoActual = -2;
 
   function progreso() {
@@ -202,7 +203,7 @@ function recorrido() {
 
   function paso() {
     const objetivo = progreso() * alto;
-    if (quieto.matches) {
+    if (quieto.matches || arrastrando) {
       y = objetivo;
       v = 0;
       pintar(0);
@@ -235,16 +236,63 @@ function recorrido() {
 
   function despertar() {
     colorear(progreso());
+    anunciar();
     if (!animando) {
       animando = true;
       requestAnimationFrame(paso);
     }
   }
 
+  // La bola también es una barra: se arrastra (o se toca el riel) para subir y bajar.
+  const riel = nav.querySelector(".recorrido-riel");
+  const scrollMax = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
+  function irA(p) {
+    scrollTo({ top: Math.min(1, Math.max(0, p)) * scrollMax(), behavior: "instant" });
+  }
+  function anunciar() {
+    const p = progreso();
+    const i = tramos.reduce((a, t, j) => (p >= t.desde - 0.002 ? j : a), -1);
+    const donde = i < 0 ? "Portada" : (tramos[i].marca?.getAttribute("aria-label")?.replace("Ir a ", "") ?? "Sobre mí");
+    bola.setAttribute("aria-valuenow", String(Math.round(p * 100)));
+    bola.setAttribute("aria-valuetext", `${Math.round(p * 100)} %, ${donde}`);
+  }
+  function empezar(ev) {
+    if (ev.button !== 0) return;
+    ev.preventDefault();
+    arrastrando = true;
+    ev.currentTarget.setPointerCapture(ev.pointerId);
+    document.documentElement.classList.add("arrastrando-riel");
+    mover(ev);
+  }
+  function mover(ev) {
+    if (!arrastrando) return;
+    irA((ev.clientY - nav.getBoundingClientRect().top) / alto);
+  }
+  function soltar() {
+    if (!arrastrando) return;
+    arrastrando = false;
+    document.documentElement.classList.remove("arrastrando-riel");
+  }
+  for (const el of [bola, riel]) {
+    el?.addEventListener("pointerdown", empezar);
+    el?.addEventListener("pointermove", mover);
+    el?.addEventListener("pointerup", soltar);
+    el?.addEventListener("pointercancel", soltar);
+  }
+  bola.addEventListener("keydown", (ev) => {
+    const paso = { ArrowDown: 0.05, ArrowRight: 0.05, ArrowUp: -0.05, ArrowLeft: -0.05, PageDown: 0.2, PageUp: -0.2 }[ev.key];
+    if (paso !== undefined) irA(progreso() + paso);
+    else if (ev.key === "Home") irA(0);
+    else if (ev.key === "End") irA(1);
+    else return;
+    ev.preventDefault();
+  });
+
   medir();
   y = progreso() * alto;
   pintar(0);
   colorear(progreso());
+  anunciar();
   addEventListener("scroll", despertar, { passive: true });
   addEventListener("resize", () => {
     medir();
