@@ -13,6 +13,8 @@ más la colección **Vitrina** con 20 ejemplos de diseño (cartas, landings y ap
   y el **recorrido**: una bola que cae por un riel a medida que bajás, rebota en la marca de cada proyecto y toma
   su color. Las marcas se arman solas a partir de los `<article class="caso">` (número, título y `--acento`),
   así que un proyecto nuevo aparece en el riel sin tocar nada. Con "reducir movimiento" sigue al scroll sin rebotes.
+  Además es una barra de desplazamiento: se arrastra la bola (o se toca el riel) para subir y bajar, y con el
+  teclado responde a las flechas, Re Pág/Av Pág, Inicio y Fin.
 - `bola3d.js` — dibuja esa bola en 3D con three.js (esfera mate con luz suave que rueda, se estira, deja un anillo al
   picar en cada proyecto y toma su color). Se carga cuando la página ya terminó; si no hay WebGL queda la bola plana.
   `vendor/three.min.js` es three.js recortado a lo que se usa (r186, ~135 KB comprimido): para regenerarlo, armá con
