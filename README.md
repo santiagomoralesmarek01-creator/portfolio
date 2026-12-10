@@ -19,6 +19,18 @@ más la colección **Vitrina** con 20 ejemplos de diseño (cartas, landings y ap
   picar en cada proyecto y toma su color). Se carga cuando la página ya terminó; si no hay WebGL queda la bola plana.
   `vendor/three.min.js` es three.js recortado a lo que se usa (r186, ~135 KB comprimido): para regenerarlo, armá con
   esbuild un archivo que reexporte esas clases desde `three` (`--bundle --minify --format=esm`).
+- `hero3d.js` — la red de nodos 3D de la portada: un nodo por proyecto (con su color), uno central con el acento
+  y el resto en tinta, unidos por líneas con pulsos. Se ubica sola en el espacio libre junto a "Marek", sigue al
+  mouse con lerp y al bajar se contrae en una bola. Mate, se pausa fuera de pantalla y usa pixel ratio ≤ 2. En
+  celular y pantallas táctiles no carga three.js: muestra `img/red-clara.webp` / `img/red-oscura.webp` (capturas
+  de la misma red; si cambiás la red, regeneralas).
+- `scroll.js` — scroll suave con Lenis sincronizado con GSAP ScrollTrigger, sólo con rueda o trackpad. Expone
+  `window.portfolioScroll.irA()`, que usan la bola arrastrable y los links internos.
+- `animaciones.js` — títulos palabra por palabra con máscara, vistas de proyectos y tarjetas de la Vitrina en
+  cascada y parallax leve del celular. `vendor/animacion.min.js` es GSAP 3.13 + ScrollTrigger + Lenis 1.3
+  recortados con esbuild (~49 KB comprimido).
+- En celular y pantallas táctiles el sitio no carga three.js: la entrada usa la versión CSS y la bola del riel
+  queda plana. Con "reducir movimiento" no se cargan `scroll.js` ni `animaciones.js` y la red queda quieta.
 - **Entrada:** la primera vez de cada visita aparece "MrK" y `intro3d.js` arma una escena 3D con three.js: una esfera
   mate (con la misma luz suave que la bola del recorrido) cae sobre la línea del texto con su sombra, pica dejando anillos en el piso,
   se aplasta en cada golpe y queda como el punto de "MrK.". Después la página se abre en un círculo que nace en la

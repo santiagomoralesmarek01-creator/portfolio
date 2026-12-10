@@ -142,8 +142,9 @@ async function iniciar() {
   nav.classList.add("con-3d");
 }
 
-// Se carga cuando la página ya terminó, para no competir con las capturas.
-if (nav) {
+// Se carga cuando la página ya terminó, para no competir con las capturas. En el celular y en
+// pantallas táctiles queda la bola plana (CSS), sin cargar three.js.
+if (nav && !matchMedia("(max-width: 719px), (pointer: coarse)").matches) {
   const arrancar = () => (window.requestIdleCallback ?? setTimeout)(() => iniciar().catch(() => {}));
   if (document.readyState === "complete") arrancar();
   else addEventListener("load", arrancar, { once: true });

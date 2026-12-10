@@ -169,10 +169,34 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; }
 
 /* ---------- Portada ---------- */
 .hero {
+  position: relative;
   max-width: var(--max);
   margin: 0 auto;
   padding: clamp(48px, 10vw, 120px) var(--gutter) clamp(56px, 9vw, 110px);
   border-bottom: 1px solid var(--line);
+  isolation: isolate;
+}
+/* Red de nodos 3D (hero3d.js): detrás del texto, en el espacio libre junto a "Marek". */
+.hero-3d {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+.hero-con-3d .hero-3d { opacity: 1; }
+/* Versión liviana (celular y táctil): imagen fija de la red, una por tema. */
+.hero-red { right: auto; bottom: auto; }
+.hero-red img { display: block; width: 100%; height: 100%; }
+.hero-red .oscura { display: none; }
+:root[data-tema="oscuro"] .hero-red .clara { display: none; }
+:root[data-tema="oscuro"] .hero-red .oscura { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) .hero-red .clara { display: none; }
+  :root:not([data-tema="claro"]) .hero-red .oscura { display: block; }
 }
 .eyebrow {
   margin: 0 0 28px;
@@ -201,7 +225,7 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; }
   margin: 0;
   font-family: var(--serif);
   font-weight: 400;
-  font-size: clamp(56px, 13.5vw, 184px);
+  font-size: clamp(58px, 14vw, 200px);
   line-height: .88;
   letter-spacing: -.035em;
 }
@@ -942,12 +966,6 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; }
 .con-intro.intro-texto.intro-lista .intro-marca { animation: intro-marca .6s ease-out forwards, intro-marca-sale .5s ease-in 1.2s forwards; }
 .con-intro.intro-lista .intro-punto { animation: intro-cae .95s linear .2s forwards; }
 .con-intro.intro-lista .intro-punto::after { animation: intro-onda .7s ease-out .62s; }
-/* Al abrirse, la portada aparece en cascada. */
-.entrada.intro-fin .hero > * { animation: intro-hero .8s cubic-bezier(.2, .7, .2, 1) both; }
-.entrada.intro-fin .hero > :nth-child(2) { animation-delay: .08s; }
-.entrada.intro-fin .hero > :nth-child(3) { animation-delay: .16s; }
-.entrada.intro-fin .hero > :nth-child(n+4) { animation-delay: .24s; }
-
 @keyframes intro-marca { from { opacity: 0; transform: translateY(14px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes intro-marca-sale { to { opacity: 0; transform: translateY(-28px); filter: blur(4px); } }
 @keyframes intro-cae {
@@ -961,13 +979,27 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; }
 @keyframes intro-onda { from { opacity: .7; transform: scale(1, .5); } to { opacity: 0; transform: scale(4, 1.4); } }
 @keyframes intro-salida { to { clip-path: inset(0 0 100% 0); visibility: hidden; } }
 @keyframes intro-seguro { to { visibility: hidden; } }
-@keyframes intro-hero { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
 @media print { .intro { display: none !important; } }
 
 /* ---------- Aparición al hacer scroll ---------- */
-.reveal {
-  opacity: 0;
-  transform: translateY(24px);
-  transition: opacity .7s ease, transform .7s ease;
+
+/* ---------- Animaciones (animaciones.js) y scroll suave (scroll.js) ---------- */
+/* Hasta que GSAP toma la portada, el nombre y el índice quedan ocultos para que no parpadeen
+   (la bajada se ve desde el principio: es lo primero que se lee); si el JS falla, aparecen
+   solos a los 8 s. Con "reducir movimiento" no se agrega .anim y nada se oculta. */
+.anim:not(.hero-listo) .hero > :not(.hero-grid) { opacity: 0; animation: hero-seguro 0s linear 8s forwards; }
+.anim:not(.hero-listo) .indice { opacity: 0; animation: hero-seguro 0s linear 8s forwards; }
+@keyframes hero-seguro { to { opacity: 1; } }
+/* Títulos palabra por palabra: cada una sube desde detrás de su máscara. */
+.palabra {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding: 0 .08em .14em 0;
+  margin: 0 -.08em -.14em 0;
 }
-.reveal.is-visible { opacity: 1; transform: none; }
+.palabra-in { display: inline-block; will-change: transform; }
+/* Lenis maneja el scroll: el CSS no tiene que suavizarlo por su cuenta. */
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-stopped { overflow: hidden; }
