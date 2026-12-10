@@ -1011,18 +1011,23 @@ html.lenis, html.lenis body { height: auto; }
   visibility: hidden;
   will-change: transform;
 }
-/* Canaletas (canal en U visto de frente) y caños de bajada, con trazo de dibujo técnico. */
-.gota-canal {
-  fill: color-mix(in srgb, var(--paper-2) 85%, transparent);
-  stroke: color-mix(in srgb, var(--ink) 55%, transparent);
-  stroke-width: 1.6;
-  stroke-linejoin: round;
-}
-.gota-canal-labio { fill: none; stroke: color-mix(in srgb, var(--ink) 70%, transparent); stroke-width: 2.2; stroke-linecap: round; }
-.gota-cano { fill: none; stroke: color-mix(in srgb, var(--ink) 55%, transparent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.gota-cano-boca { fill: none; stroke: color-mix(in srgb, var(--ink) 70%, transparent); stroke-width: 2.4; stroke-linecap: round; }
-/* Lo que la gota ya recorrió queda mojado, del color de la gota. */
-.gota-rastro { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .5; }
+/* Canaletas de media caña, vistas un poco desde arriba. La cara de adelante va en una capa por
+   delante de la gota (así se ve rodar adentro del canal). */
+.gota-capa-frente { z-index: 4; }
+.canal-interior { fill: url(#canal-interior-g); }
+.g-int-1 { stop-color: color-mix(in srgb, var(--ink) 22%, var(--paper)); }
+.g-int-2 { stop-color: color-mix(in srgb, var(--ink) 48%, var(--paper)); }
+.canal-borde-atras { fill: none; stroke: color-mix(in srgb, var(--ink) 55%, transparent); stroke-width: 1.4; stroke-linecap: round; }
+.canal-gancho { fill: none; stroke: color-mix(in srgb, var(--ink) 55%, transparent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.canal-frente { fill: url(#canal-frente-g); stroke: color-mix(in srgb, var(--ink) 60%, transparent); stroke-width: 1.3; stroke-linejoin: round; }
+.g-fr-1 { stop-color: color-mix(in srgb, var(--ink) 6%, var(--paper-2)); }
+.g-fr-2 { stop-color: color-mix(in srgb, var(--ink) 16%, var(--paper-2)); }
+.g-fr-3 { stop-color: color-mix(in srgb, var(--ink) 34%, var(--paper-2)); }
+.canal-labio { fill: none; stroke: color-mix(in srgb, var(--ink) 75%, transparent); stroke-width: 2.4; stroke-linecap: round; }
+.canal-labio-luz { fill: none; stroke: var(--paper); stroke-width: 1; stroke-linecap: round; opacity: .7; }
+.canal-tapa { fill: color-mix(in srgb, var(--ink) 24%, var(--paper-2)); stroke: color-mix(in srgb, var(--ink) 65%, transparent); stroke-width: 1.3; stroke-linejoin: round; }
+.canal-boca { fill: none; stroke: color-mix(in srgb, var(--ink) 70%, transparent); stroke-width: 1.4; stroke-linecap: round; }
+.canal-boca-adentro { fill: color-mix(in srgb, var(--ink) 52%, var(--paper)); }
 /* Los títulos de proyecto esperan en contorno hasta que la gota cae y los llena de color desde
    el punto del impacto; después el color se asienta en tinta. */
 .gota-activa .caso-titulo {
