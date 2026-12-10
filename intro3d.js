@@ -2,7 +2,7 @@
 // piso, y queda como el punto. Después la página se abre en círculo desde la esfera, que
 // viaja hasta la "k" de Marek y queda colgando: es la gota que recorre los proyectos (gota.js). main.js la arranca; devuelve false si no hay WebGL.
 import * as T from "./vendor/three.min.js";
-import { pieDeLetra, radioGota } from "./gota.js";
+import { letrasDeMarek, radioGota } from "./gota.js";
 
 const marek = document.querySelector(".hero-name em");
 
@@ -134,10 +134,11 @@ export function correr(intro, { alSalir, alAbrir, alTerminar }) {
 
   // Salida: hacia la "k" de Marek (o la esquina de arriba si no está).
   // Va a la "k" de Marek: ahí queda colgando como la gota que recorre los proyectos (gota.js).
-  const pie = marek ? pieDeLetra(marek) : null;
+  // Aterriza como el punto final de "Marek." (gota.js sigue desde ahí).
   const rg = radioGota();
-  const destino = pie
-    ? { x: pie.x - scrollX, y: pie.y - scrollY + rg * 0.9, r: rg * 0.7 }
+  const letras = marek ? letrasDeMarek(rg) : null;
+  const destino = letras
+    ? { x: letras.punto.x - scrollX, y: letras.punto.y - scrollY, r: rg }
     : { x: W - 24, y: 24, r: 6 };
   const radioHueco = Math.hypot(Math.max(px, W - px), Math.max(py, H - py)) + 60;
   const ESPERA = 280; // ms quieta antes de abrir

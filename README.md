@@ -19,11 +19,12 @@ más la colección **Vitrina** con 20 ejemplos de diseño (cartas, landings y ap
   picar en cada proyecto y toma su color). Se carga cuando la página ya terminó; si no hay WebGL queda la bola plana.
   `vendor/three.min.js` es three.js recortado a lo que se usa (r186, ~135 KB comprimido): para regenerarlo, armá con
   esbuild un archivo que reexporte esas clases desde `three` (`--bundle --minify --format=esm`).
-- `gota.js` — la gota: la esfera de la entrada queda colgando de la "k" de Marek; al empezar a bajar se suelta y
-  vuela hasta el riel, donde pasa a ser la bola del recorrido (líquida: se estira con la velocidad y tiembla al
-  frenar; se sigue arrastrando). Cuando el título de un proyecto llega a la mitad de la pantalla, la gota del riel
-  le tira una gotita que salpica y lo llena de color. Cada gota va en su propia capa chiquita (fluida). Con
-  "reducir movimiento" no se usa y vuelve la bola de siempre (`bola3d.js`).
+- `gota.js` — la gota: empieza como el punto final de "Marek." (ahí aterriza la entrada). Al bajar rebota letra por
+  letra sobre "Marek" (k, e, r, a, M), salta a la línea de la barra a esa altura (nunca cruza el texto) y sube hasta
+  el lugar de la bola, donde pasa a ser la bola del recorrido (gota líquida: se estira con la velocidad y tiembla al
+  frenar; se sigue arrastrando). Si la barra está del lado de la "k" (pantallas de menos de 1360 px), salta directo.
+  Cuando el título de un proyecto llega a la mitad de la pantalla, la gota le tira una gotita que lo llena de color.
+  Con "reducir movimiento" no se usa y vuelve la bola de siempre (`bola3d.js`).
 - `scroll.js` — scroll suave con Lenis sincronizado con GSAP ScrollTrigger, sólo con rueda o trackpad. Expone
   `window.portfolioScroll.irA()`, que usan la bola arrastrable y los links internos.
 - `animaciones.js` — títulos palabra por palabra con máscara, vistas de proyectos y tarjetas de la Vitrina en
