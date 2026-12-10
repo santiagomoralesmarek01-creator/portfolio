@@ -144,7 +144,9 @@ async function iniciar() {
 
 // Se carga cuando la página ya terminó, para no competir con las capturas. En el celular y en
 // pantallas táctiles queda la bola plana (CSS), sin cargar three.js.
-if (nav && !matchMedia("(max-width: 719px), (pointer: coarse)").matches) {
+// Con movimiento, la bola del riel la dibuja la gota (gota.js): ésta sólo se usa si se pidió
+// reducir movimiento.
+if (nav && !matchMedia("(max-width: 719px), (pointer: coarse)").matches && matchMedia("(prefers-reduced-motion: reduce)").matches) {
   const arrancar = () => (window.requestIdleCallback ?? setTimeout)(() => iniciar().catch(() => {}));
   if (document.readyState === "complete") arrancar();
   else addEventListener("load", arrancar, { once: true });
