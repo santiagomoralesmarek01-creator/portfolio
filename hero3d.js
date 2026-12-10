@@ -43,7 +43,8 @@ function zona() {
   // (Arranca un poco por debajo del renglón de arriba para no tocar las letras que bajan.)
   const y0 = em.top + em.height * 0.2 - caja.top;
   const y1 = (ancho >= 900 && grilla ? grilla.top : bajada ? bajada.top : em.bottom) - caja.top - margen * 0.5;
-  const diametro = Math.max(80, Math.min(x1 - x0, (y1 - y0) * (ancho >= 900 ? 1.15 : 1.4), 460));
+  // La red entra entera en ese espacio, sin pasarse ni un poco.
+  const diametro = Math.max(70, Math.min(x1 - x0, y1 - y0, 420));
   return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, diametro };
 }
 
@@ -200,7 +201,9 @@ async function iniciar() {
   let ancho = 1;
   let alto = 1;
   let escala = 1;
-  const RADIO_RED = 2.6; // radio aproximado de la red en sus unidades
+  // Radio de la red en sus unidades, contando el tamaño de los nodos, la respiración y que los
+  // nodos más cercanos a la cámara se ven más grandes por la perspectiva.
+  const RADIO_RED = 3.2;
   function medir() {
     ancho = hero.clientWidth;
     alto = hero.clientHeight;
@@ -278,6 +281,9 @@ async function iniciar() {
       rayo.setFromCamera(ndc, camara);
       if (rayo.ray.intersectPlane(plano, puntoMouse)) {
         red.worldToLocal(puntoMouse);
+        // Si el mouse está fuera de la red (por ejemplo sobre el índice), los nodos van hacia el
+        // borde más cercano pero sin salirse: la red nunca tapa el texto.
+        if (puntoMouse.length() > 2.4) puntoMouse.setLength(2.4);
         atraer = 1;
       }
     }
