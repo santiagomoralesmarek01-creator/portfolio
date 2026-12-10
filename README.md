@@ -8,7 +8,7 @@ más la colección **Vitrina** con 20 ejemplos de diseño (cartas, landings y ap
 
 - `index.html` — portada, un `<article class="caso">` por proyecto, sobre mí y contacto.
 - `styles.css` — estilos (mobile-first, modo claro/oscuro automático con botón para cambiarlo).
-  Los colores están en variables al principio; cada proyecto tiene su acento (`--amano`, `--miti`, `--carta`, `--colchon`, `--vitrina`).
+  Los colores están en variables al principio; cada proyecto tiene su acento (`--amano`, `--miti`, `--carta`, `--colchon`, `--vitrina`). El acento general (`--hi`), A Mano y Abajo del Colchón van en la gama de azules.
 - `main.js` — botón de tema (se recuerda en el dispositivo), año, filtros de la Vitrina, aparición al hacer scroll
   y el **recorrido**: una bola que cae por un riel a medida que bajás, rebota en la marca de cada proyecto y toma
   su color. Las marcas se arman solas a partir de los `<article class="caso">` (número, título y `--acento`),
@@ -19,11 +19,15 @@ más la colección **Vitrina** con 20 ejemplos de diseño (cartas, landings y ap
   picar en cada proyecto y toma su color). Se carga cuando la página ya terminó; si no hay WebGL queda la bola plana.
   `vendor/three.min.js` es three.js recortado a lo que se usa (r186, ~135 KB comprimido): para regenerarlo, armá con
   esbuild un archivo que reexporte esas clases desde `three` (`--bundle --minify --format=esm`).
-- `hero3d.js` — la red de nodos 3D de la portada: un nodo por proyecto (con su color), uno central con el acento
-  y el resto en tinta, unidos por líneas con pulsos. Se ubica sola en el espacio libre junto a "Marek", sigue al
+- `hero3d.js` — la red de nodos 3D de la portada: nodos con los colores de los proyectos que flotan con un
+  movimiento orgánico y se "disparan" en cadena mandando pulsos de color a sus vecinos (el mouse los despierta). Se ubica sola en el espacio libre junto a "Marek", sigue al
   mouse con lerp y al bajar se contrae en una bola. Mate, se pausa fuera de pantalla y usa pixel ratio ≤ 2. En
   celular y pantallas táctiles no carga three.js: muestra `img/red-clara.webp` / `img/red-oscura.webp` (capturas
   de la misma red; si cambiás la red, regeneralas).
+- `gota.js` — la gota: la esfera de la entrada queda colgando de la "k" de Marek; al bajar se estira, se desprende
+  y cae al ritmo del scroll (SVG con filtro "goo"), cambiando de color hacia el del proyecto siguiente. Cae sobre
+  cada título, que espera en contorno, y lo llena de color desde el impacto; de la última letra nace la gota
+  siguiente, hasta la Vitrina. Con "reducir movimiento" no se carga y los títulos quedan como siempre.
 - `scroll.js` — scroll suave con Lenis sincronizado con GSAP ScrollTrigger, sólo con rueda o trackpad. Expone
   `window.portfolioScroll.irA()`, que usan la bola arrastrable y los links internos.
 - `animaciones.js` — títulos palabra por palabra con máscara, vistas de proyectos y tarjetas de la Vitrina en

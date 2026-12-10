@@ -5,13 +5,13 @@
   --ink: #17150f;
   --ink-soft: #5a554b;
   --line: #d9d1c1;
-  --hi: #c8401f; /* acento general */
+  --hi: #1f55d6; /* acento general: azul rey */
 
-  /* Acento de cada proyecto (sale de su propia marca) */
-  --amano: #c8401f;
+  /* Acento de cada proyecto. Los que eran naranjas pasaron a la gama de azules. */
+  --amano: #086fa6;
   --miti: #b8236a;
   --carta: #2e5e4e;
-  --colchon: #b5590b;
+  --colchon: #0b7276;
   --vitrina: #4b45b8;
 
   --sombra: 0 1px 2px rgb(23 21 15 / .06), 0 18px 50px -20px rgb(23 21 15 / .28);
@@ -32,11 +32,11 @@
     --ink: #f1ece1;
     --ink-soft: #a8a294;
     --line: #34312a;
-    --hi: #f0764f;
-    --amano: #f0764f;
+    --hi: #6d97ff;
+    --amano: #4cc2f5;
     --miti: #ff7ab8;
     --carta: #7bbfa5;
-    --colchon: #ffa24a;
+    --colchon: #3fd4cf;
     --vitrina: #a9a3f5;
     --sombra: 0 1px 2px rgb(0 0 0 / .3), 0 18px 50px -20px rgb(0 0 0 / .7);
     color-scheme: dark;
@@ -49,11 +49,11 @@
   --ink: #f1ece1;
   --ink-soft: #a8a294;
   --line: #34312a;
-  --hi: #f0764f;
-  --amano: #f0764f;
+  --hi: #6d97ff;
+  --amano: #4cc2f5;
   --miti: #ff7ab8;
   --carta: #7bbfa5;
-  --colchon: #ffa24a;
+  --colchon: #3fd4cf;
   --vitrina: #a9a3f5;
   --sombra: 0 1px 2px rgb(0 0 0 / .3), 0 18px 50px -20px rgb(0 0 0 / .7);
   color-scheme: dark;
@@ -1003,3 +1003,30 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; }
 html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-smooth { scroll-behavior: auto !important; }
 .lenis.lenis-stopped { overflow: hidden; }
+
+/* ---------- La gota (gota.js) ---------- */
+/* Capa fija con la gota líquida; queda debajo de la barra de arriba. */
+.gota-capa {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 45;
+  pointer-events: none;
+  overflow: visible;
+}
+/* Los títulos de proyecto esperan en contorno hasta que la gota cae y los llena de color desde
+   el punto del impacto; después el color se asienta en tinta. */
+.gota-activa .caso-titulo {
+  color: transparent;
+  -webkit-text-stroke: 1px color-mix(in srgb, var(--ink) 38%, transparent);
+  background-image: radial-gradient(circle at var(--gx, 0px) var(--gy, 0px), var(--acento) var(--gr, 0px), transparent calc(var(--gr, 0px) + 1px));
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.gota-activa .caso-titulo.gota-llena {
+  color: var(--ink);
+  -webkit-text-stroke-color: transparent;
+  transition: color 1.6s ease .7s, -webkit-text-stroke-color .4s ease;
+}
+@media print { .gota-capa { display: none; } }
