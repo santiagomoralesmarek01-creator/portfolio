@@ -176,28 +176,6 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; }
   border-bottom: 1px solid var(--line);
   isolation: isolate;
 }
-/* Red de nodos 3D (hero3d.js): detrás del texto, en el espacio libre junto a "Marek". */
-.hero-3d {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: -1;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 1.2s ease;
-}
-.hero-con-3d .hero-3d { opacity: 1; }
-/* Versión liviana (celular y táctil): imagen fija de la red, una por tema. */
-.hero-red { right: auto; bottom: auto; }
-.hero-red img { display: block; width: 100%; height: 100%; }
-.hero-red .oscura { display: none; }
-:root[data-tema="oscuro"] .hero-red .clara { display: none; }
-:root[data-tema="oscuro"] .hero-red .oscura { display: block; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-tema="claro"]) .hero-red .clara { display: none; }
-  :root:not([data-tema="claro"]) .hero-red .oscura { display: block; }
-}
 .eyebrow {
   margin: 0 0 28px;
   display: flex;
@@ -1005,16 +983,24 @@ html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-stopped { overflow: hidden; }
 
 /* ---------- La gota (gota.js) ---------- */
-/* Capa fija con la gota líquida; queda debajo de la barra de arriba. */
+/* Capa del tamaño de la página (coordenadas del documento): canaleta, rastro y gota. Queda
+   arriba del contenido pero debajo de la barra y del riel. */
+.gota-activa body { position: relative; }
 .gota-capa {
-  position: fixed;
-  inset: 0;
+  position: absolute;
+  top: 0;
+  left: 0;
   width: 100%;
   height: 100%;
-  z-index: 45;
+  z-index: 2;
   pointer-events: none;
   overflow: visible;
 }
+/* La canaleta: una ranura fina (borde en el color de las líneas y una luz en el centro). */
+.gota-canaleta { fill: none; stroke: var(--line); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.gota-canaleta-luz { fill: none; stroke: var(--paper); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .9; }
+/* Lo que la gota ya recorrió queda mojado, del color de la gota. */
+.gota-rastro { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
 /* Los títulos de proyecto esperan en contorno hasta que la gota cae y los llena de color desde
    el punto del impacto; después el color se asienta en tinta. */
 .gota-activa .caso-titulo {

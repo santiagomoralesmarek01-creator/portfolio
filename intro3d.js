@@ -137,7 +137,7 @@ export function correr(intro, { alSalir, alAbrir, alTerminar }) {
   const pie = marek ? pieDeLetra(marek) : null;
   const rg = radioGota();
   const destino = pie
-    ? { x: pie.x - scrollX, y: pie.y - scrollY + rg * 0.4, r: rg * 0.75 }
+    ? { x: pie.x - scrollX, y: pie.y - scrollY + rg * 0.9, r: rg * 0.7 }
     : { x: W - 24, y: 24, r: 6 };
   const radioHueco = Math.hypot(Math.max(px, W - px), Math.max(py, H - py)) + 60;
   const ESPERA = 280; // ms quieta antes de abrir
