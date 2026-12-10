@@ -10,7 +10,9 @@ const conMouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
 
 let lenis = null;
 if (!quieto && conMouse) {
-  lenis = new Lenis({ lerp: 0.1, wheelMultiplier: 1, anchors: false });
+  // Un scroll con algo de peso: avanza un poco menos por movimiento de rueda y frena suave,
+  // así la gota (gota.js) y las animaciones se llegan a ver.
+  lenis = new Lenis({ lerp: 0.075, wheelMultiplier: 0.8, anchors: false });
   lenis.on("scroll", ScrollTrigger.update);
   gsap.ticker.add((t) => lenis.raf(t * 1000));
   gsap.ticker.lagSmoothing(0);

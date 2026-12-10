@@ -19,11 +19,6 @@ más la colección **Vitrina** con 20 ejemplos de diseño (cartas, landings y ap
   picar en cada proyecto y toma su color). Se carga cuando la página ya terminó; si no hay WebGL queda la bola plana.
   `vendor/three.min.js` es three.js recortado a lo que se usa (r186, ~135 KB comprimido): para regenerarlo, armá con
   esbuild un archivo que reexporte esas clases desde `three` (`--bundle --minify --format=esm`).
-- `hero3d.js` — la red de nodos 3D de la portada: nodos con los colores de los proyectos que flotan con un
-  movimiento orgánico y se "disparan" en cadena mandando pulsos de color a sus vecinos (el mouse los despierta). Se ubica sola en el espacio libre junto a "Marek", sigue al
-  mouse con lerp y al bajar se contrae en una bola. Mate, se pausa fuera de pantalla y usa pixel ratio ≤ 2. En
-  celular y pantallas táctiles no carga three.js: muestra `img/red-clara.webp` / `img/red-oscura.webp` (capturas
-  de la misma red; si cambiás la red, regeneralas).
 - `gota.js` — la gota: la esfera de la entrada queda colgando de la "k" de Marek; al bajar se estira, se desprende
   y cae al ritmo del scroll (SVG con filtro "goo"), cambiando de color hacia el del proyecto siguiente. Cae sobre
   cada título, que espera en contorno, y lo llena de color desde el impacto; de la última letra nace la gota
@@ -34,7 +29,7 @@ más la colección **Vitrina** con 20 ejemplos de diseño (cartas, landings y ap
   cascada y parallax leve del celular. `vendor/animacion.min.js` es GSAP 3.13 + ScrollTrigger + Lenis 1.3
   recortados con esbuild (~49 KB comprimido).
 - En celular y pantallas táctiles el sitio no carga three.js: la entrada usa la versión CSS y la bola del riel
-  queda plana. Con "reducir movimiento" no se cargan `scroll.js` ni `animaciones.js` y la red queda quieta.
+  queda plana. Con "reducir movimiento" no se cargan `scroll.js`, `animaciones.js` ni la gota.
 - **Entrada:** la primera vez de cada visita aparece "MrK" y `intro3d.js` arma una escena 3D con three.js: una esfera
   mate (con la misma luz suave que la bola del recorrido) cae sobre la línea del texto con su sombra, pica dejando anillos en el piso,
   se aplasta en cada golpe y queda como el punto de "MrK.". Después la página se abre en un círculo que nace en la
