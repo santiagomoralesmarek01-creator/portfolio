@@ -377,6 +377,8 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; }
   border-radius: clamp(16px, 3vw, 34px);
   background: var(--ink);
   box-shadow: var(--sombra);
+  /* Capa propia: el parallax (animaciones.js) lo mueve sin repintar la captura de al lado. */
+  will-change: transform;
 }
 .telefono img {
   width: 100%;
@@ -995,12 +997,32 @@ html.lenis, html.lenis body { height: auto; }
   z-index: 2;
   pointer-events: none;
   overflow: visible;
+  /* Capa propia: lo que cambia adentro (el rastro) no obliga a repintar la página. */
+  will-change: transform;
 }
-/* La canaleta: una ranura fina (borde en el color de las líneas y una luz en el centro). */
-.gota-canaleta { fill: none; stroke: var(--line); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
-.gota-canaleta-luz { fill: none; stroke: var(--paper); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .9; }
+/* La gota: su propia capa chiquita, movida con transform (fluida aunque se baje despacio). */
+.gota-sola {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: visible;
+  visibility: hidden;
+  will-change: transform;
+}
+/* Canaletas (canal en U visto de frente) y caños de bajada, con trazo de dibujo técnico. */
+.gota-canal {
+  fill: color-mix(in srgb, var(--paper-2) 85%, transparent);
+  stroke: color-mix(in srgb, var(--ink) 55%, transparent);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.gota-canal-labio { fill: none; stroke: color-mix(in srgb, var(--ink) 70%, transparent); stroke-width: 2.2; stroke-linecap: round; }
+.gota-cano { fill: none; stroke: color-mix(in srgb, var(--ink) 55%, transparent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.gota-cano-boca { fill: none; stroke: color-mix(in srgb, var(--ink) 70%, transparent); stroke-width: 2.4; stroke-linecap: round; }
 /* Lo que la gota ya recorrió queda mojado, del color de la gota. */
-.gota-rastro { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+.gota-rastro { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .5; }
 /* Los títulos de proyecto esperan en contorno hasta que la gota cae y los llena de color desde
    el punto del impacto; después el color se asienta en tinta. */
 .gota-activa .caso-titulo {

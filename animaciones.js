@@ -82,7 +82,8 @@ function proyectos() {
     }
 
     caso.querySelectorAll("figure.vitrina").forEach((fig) => {
-      alEntrar(fig, (tl) => tl.from(fig, { y: 60, opacity: 0, scale: 0.97, duration: 1.2 }), "top 88%");
+      // Las capturas no se animan al entrar: son imágenes y videos grandes con un halo
+      // difuminado, y animarlas obligaba a repintarlas en cada cuadro (el scroll se trababa).
       // El celular se desliza un poco más lento que el navegador.
       const tel = fig.querySelector(".telefono");
       if (tel) {
