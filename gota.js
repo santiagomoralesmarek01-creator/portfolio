@@ -343,7 +343,6 @@ function iniciar() {
   let barraIzquierda = true;
   let caja = { left: 0, top: 0 }; // la barra es fija: se mide al cambiar el tamaño
   let cajasTitulo = new Map(); // títulos en coordenadas del documento (sin leer el DOM por cuadro)
-  let finLetras = 200; // scroll en el que la gota sale de las letras
   function medir() {
     r = radioGota();
     rRiel = innerWidth >= 1360 ? 10 : innerWidth >= 720 ? 8 : 7;
@@ -353,8 +352,6 @@ function iniciar() {
     caja = { left: cn.left, top: cn.top };
     if (letras) {
       barraIzquierda = caja.left < letras.punto.x - scrollX;
-      // La gota termina de recorrer las letras mientras "Marek" todavía se ve.
-      finLetras = limitar(letras.base - 170, 90, 420);
     }
     cajasTitulo = new Map(
       titulos.map((t) => {
@@ -375,16 +372,24 @@ function iniciar() {
   // Punto del recorrido a una distancia s (en la pantalla). Tramos: por adentro de las letras
   // (de la "k" a la "M"), la salida hasta la línea de la barra (si la barra está del lado de la
   // "k", pasa por debajo de la palabra, así nunca cruza texto) y la barra hasta la bola.
+  // Apenas sale de la "M" el camino de salida queda fijo en la pantalla: si siguiera atado a la
+  // palabra (que sube con la página), la gota subiría y después bajaría hasta la bola.
+  let salidaFija = null;
   function armarTramos(riel) {
     const cam = letras.camino;
     const fin = cam[cam.length - 1];
-    const e = { x: fin.x - scrollX, y: fin.y - scrollY };
-    const puntos = [e];
-    if (barraIzquierda) puntos.push({ x: riel.x, y: e.y });
-    else {
-      const abajo = letras.base + letras.tam * 0.16 - scrollY;
-      puntos.push({ x: e.x - r, y: abajo }, { x: riel.x, y: abajo });
+    let puntos = salidaFija;
+    if (!puntos) {
+      const e = { x: fin.x - scrollX, y: fin.y - scrollY };
+      puntos = [e];
+      if (barraIzquierda) puntos.push({ x: riel.x, y: e.y });
+      else {
+        const abajo = letras.base + letras.tam * 0.16 - scrollY;
+        puntos.push({ x: e.x - r, y: abajo }, { x: riel.x, y: abajo });
+      }
+      if (avance >= fin.s) salidaFija = puntos;
     }
+    puntos = [...puntos];
     puntos.push({ x: riel.x, y: riel.y });
     const tramos = [];
     let s = fin.s;
@@ -592,9 +597,16 @@ function iniciar() {
     // El scroll dice hasta dónde debería llegar; la gota va a su ritmo (fluye, sin saltar)
     // aunque se baje rápido: hasta "finLetras" recorre las letras y en 90 px más llega a la bola.
     const rec = armarTramos(riel);
+    // Sin retroceso: la gota sale de la "M" justo cuando la palabra (que sube con la página)
+    // llega a la altura de la bola, así se une a la barra de costado y desde ahí sólo baja.
+    const salida = barraIzquierda ? letras.camino[letras.camino.length - 1].y : letras.base + letras.tam * 0.16;
+    const tramoSalida = 60;
+    // Scroll en el que la salida queda a la altura de la bola: ahí deja la "M".
+    const finLetras = limitar(salida - riel.y, 110, 1200);
     const objetivo =
-      s <= finLetras ? (s / finLetras) * rec.enLetras : lerp(rec.enLetras, rec.total, limitar((s - finLetras) / 90));
+      s <= finLetras ? (s / finLetras) * rec.enLetras : lerp(rec.enLetras, rec.total, limitar((s - finLetras) / tramoSalida));
     if (primeraVez) avance = objetivo;
+    if (avance < rec.enLetras) salidaFija = null;
     const antes = avance;
     // Si "Marek" ya salió de la pantalla (se bajó rápido), no tiene sentido que siga por las
     // letras donde nadie la ve: saltea lo que falta y va directo a la barra.

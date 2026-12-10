@@ -85,8 +85,11 @@ export function correr(intro, { alSalir, alAbrir, alTerminar }) {
   const color = new T.Color(getComputedStyle(raiz).getPropertyValue("--hi").trim() || "#1f55d6");
   const material = new T.MeshPhysicalMaterial({
     color,
-    // Mate, como el resto de la página: luz suave y sin reflejos de vidrio.
+    // Mate, como el resto de la página: luz suave y sin reflejos de vidrio. Con algo de luz
+    // propia, para que el tono medio de la esfera sea el mismo azul de la gota y de "Marek".
     roughness: 0.75,
+    emissive: color,
+    emissiveIntensity: 0.32,
   });
   const cuerpo = new T.Group();
   const esfera = new T.Mesh(new T.SphereGeometry(1, 96, 64), material);
