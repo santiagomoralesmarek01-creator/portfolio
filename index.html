@@ -60,13 +60,24 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
-  <link rel="modulepreload" href="vendor/three.min.js" />
+  <script>
+    // three.js (entrada, portada y bola en 3D) sólo en computadora: en el celular y en
+    // pantallas táctiles todo eso va en versión liviana, sin 3D.
+    if (!matchMedia("(max-width: 719px), (pointer: coarse)").matches) {
+      const l = document.createElement("link");
+      l.rel = "modulepreload";
+      l.href = "vendor/three.min.js";
+      document.head.append(l);
+    }
+  </script>
   <script>
     // Aplicar el tema guardado antes de pintar, para que no parpadee.
     try {
       const t = localStorage.getItem("tema");
       if (t === "claro" || t === "oscuro") document.documentElement.dataset.tema = t;
     } catch {}
+    // Animaciones (animaciones.js): la portada espera oculta a que GSAP la muestre.
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("anim");
     // Entrada: la primera vez de cada visita, salvo que se pida reducir movimiento (main.js la termina).
     try {
       if (!sessionStorage.getItem("entrada") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -595,5 +606,13 @@
 
   <script src="main.js"></script>
   <script type="module" src="bola3d.js"></script>
+  <script type="module" src="hero3d.js"></script>
+  <script type="module">
+    // Scroll suave y animaciones sólo si no se pidió reducir movimiento.
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      import("./scroll.js");
+      import("./animaciones.js");
+    }
+  </script>
 </body>
 </html>

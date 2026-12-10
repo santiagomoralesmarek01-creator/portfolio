@@ -43,7 +43,11 @@ function entrada() {
     setTimeout(terminar, 1900);
   };
   const fuentes = Promise.race([document.fonts?.ready, espera(700)]);
-  const escena = Promise.race([import("./intro3d.js"), espera(1500).then(() => null)]).catch(() => null);
+  // En el celular y en pantallas táctiles, la versión CSS: sin three.js la página carga más rápido.
+  const liviano = matchMedia("(max-width: 719px), (pointer: coarse)").matches;
+  const escena = liviano
+    ? Promise.resolve(null)
+    : Promise.race([import("./intro3d.js"), espera(1500).then(() => null)]).catch(() => null);
   fuentes.then(() => raiz.classList.add("intro-texto"));
   Promise.all([fuentes, escena]).then(([, modulo]) => {
     if (terminada) return;
@@ -70,6 +74,8 @@ filtros?.addEventListener("click", (ev) => {
   document.querySelectorAll(".muestra").forEach((m) => {
     m.hidden = filtro !== "todos" && m.dataset.tipo !== filtro;
   });
+  // animaciones.js muestra las tarjetas que aparecen y recalcula las posiciones.
+  filtros.dispatchEvent(new CustomEvent("filtrado"));
 });
 
 // Copiar el mail: para quien no usa Gmail ni tiene un programa de correo configurado.
@@ -87,27 +93,6 @@ document.querySelector(".copiar-mail")?.addEventListener("click", async (ev) => 
   clearTimeout(boton._t);
   boton._t = setTimeout(() => (aviso.textContent = ""), 2500);
 });
-
-// Aparición suave al hacer scroll (sin animación si se pidió reducir movimiento).
-function revelar() {
-  const objetivos = document.querySelectorAll(".caso-head, .vitrina, .caso-cuerpo, .muestra, .sobre");
-  if (!("IntersectionObserver" in window) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  objetivos.forEach((el) => el.classList.add("reveal"));
-  const io = new IntersectionObserver(
-    (entradas) => {
-      entradas.forEach((e) => {
-        if (e.isIntersecting) {
-          e.target.classList.add("is-visible");
-          io.unobserve(e.target);
-        }
-      });
-    },
-    { threshold: 0.1 }
-  );
-  objetivos.forEach((el) => io.observe(el));
-}
-
-revelar();
 
 // Clips: en las vistas con armador de pedidos, al pasar el mouse se ve el pedido armándose.
 // En el celular (sin mouse) se reproducen solos cuando quedan a la vista.
@@ -247,7 +232,10 @@ function recorrido() {
   const riel = nav.querySelector(".recorrido-riel");
   const scrollMax = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
   function irA(p) {
-    scrollTo({ top: Math.min(1, Math.max(0, p)) * scrollMax(), behavior: "instant" });
+    const top = Math.min(1, Math.max(0, p)) * scrollMax();
+    // Con Lenis (scroll.js) la página se mueve a través de él para que no se pelee con el arrastre.
+    if (window.portfolioScroll) window.portfolioScroll.irA(top, { inmediato: true });
+    else scrollTo({ top, behavior: "instant" });
   }
   function anunciar() {
     const p = progreso();
