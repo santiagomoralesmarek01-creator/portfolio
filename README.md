@@ -19,12 +19,12 @@ más la colección **Vitrina** con 20 ejemplos de diseño (cartas, landings y ap
   picar en cada proyecto y toma su color). Se carga cuando la página ya terminó; si no hay WebGL queda la bola plana.
   `vendor/three.min.js` es three.js recortado a lo que se usa (r186, ~135 KB comprimido): para regenerarlo, armá con
   esbuild un archivo que reexporte esas clases desde `three` (`--bundle --minify --format=esm`).
-- `gota.js` — la gota: la esfera de la entrada queda colgando de la "k" de Marek y baja por un recorrido de
-  canaletas, como una bolita: gotea sobre una canaleta inclinada (en el hueco libre bajo la letra), rueda hasta el
-  margen, baja por un caño, sale sobre otra canaleta inclinada al revés y cae sobre el título, que se llena de
-  color desde ahí. Las canaletas sólo van en huecos libres y en el margen (se miden sin las animaciones). La gota
-  va en su propia capa y el rastro en partes, para que el scroll se mantenga fluido. En pantallas angostas y con
-  "reducir movimiento" no se usa y los títulos quedan como siempre.
+- `gota.js` — la gota: la esfera de la entrada queda colgando de la "k" de Marek y baja por canaletas de media
+  caña inclinadas, como una bajada de bolitas: gotea en una canaleta bajo la letra, rueda hacia el margen más
+  cercano, cae libre por el margen y, en el hueco grande antes de cada proyecto, rueda por dos canaletas en zigzag
+  hasta caer sobre el título, que se llena de color. La cara de adelante de las canaletas va en una capa por delante
+  de la gota (se ve rodar adentro). Sólo usan huecos libres y márgenes, medidos sin las animaciones. En pantallas
+  angostas y con "reducir movimiento" no se usa.
 - `scroll.js` — scroll suave con Lenis sincronizado con GSAP ScrollTrigger, sólo con rueda o trackpad. Expone
   `window.portfolioScroll.irA()`, que usan la bola arrastrable y los links internos.
 - `animaciones.js` — títulos palabra por palabra con máscara, vistas de proyectos y tarjetas de la Vitrina en

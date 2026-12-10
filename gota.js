@@ -124,15 +124,26 @@ function iniciar() {
   svg.setAttribute("class", "gota-capa");
   svg.setAttribute("aria-hidden", "true");
   svg.innerHTML = `
+    <defs>
+      <linearGradient id="canal-interior-g" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" class="g-int-1" /><stop offset="1" class="g-int-2" />
+      </linearGradient>
+    </defs>
     <g class="gota-obras"></g>
-    <g class="gota-rastros"></g>
     <circle class="gota-resto" r="0" />
-    <g class="gota-frentes"></g>
     <g class="gota-salpicadura"></g>`;
   document.body.append(svg);
   const obras = svg.querySelector(".gota-obras");
-  const frentes = svg.querySelector(".gota-frentes");
-  const rastros = svg.querySelector(".gota-rastros");
+  // La cara de adelante de las canaletas va en otra capa, por delante de la gota.
+  const svgFrente = document.createElementNS(SVG, "svg");
+  svgFrente.setAttribute("class", "gota-capa gota-capa-frente");
+  svgFrente.setAttribute("aria-hidden", "true");
+  svgFrente.innerHTML =
+    '<defs><linearGradient id="canal-frente-g" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0" class="g-fr-1" /><stop offset="0.55" class="g-fr-2" /><stop offset="1" class="g-fr-3" /></linearGradient></defs>' +
+    '<g class="gota-frentes"></g>';
+  document.body.append(svgFrente);
+  const frentes = svgFrente.querySelector(".gota-frentes");
   // La gota va en su propia capa chiquita, que se mueve con transform (sin redibujar la capa
   // grande de la página en cada cuadro: así se ve fluida aunque bajes despacio).
   const LADO_GOTA = 120;
@@ -185,143 +196,177 @@ function iniciar() {
   let tramos = [];
   let r = 8;
 
+  // Dibuja una canaleta de media caña vista un poco desde arriba, inclinada de A (extremo alto,
+  // cerrado) a B (extremo bajo, abierto, por donde cae la gota). Lo de atrás (interior y borde
+  // de atrás) va detrás de la gota; la cara de adelante, delante: la gota rueda adentro.
+  function dibujarCanaleta(A, B, H, W) {
+    const L = Math.hypot(B.x - A.x, B.y - A.y);
+    const ang = (Math.atan2(B.y - A.y, B.x - A.x) * 180) / Math.PI;
+    // Si va hacia la izquierda, se espeja para que el frente quede siempre abajo.
+    const espejo = B.x < A.x;
+    const giro = espejo ? ang + 180 : ang;
+    const ubicar = espejo ? `translate(${A.x} ${A.y}) rotate(${giro}) scale(-1 1)` : `translate(${A.x} ${A.y}) rotate(${giro})`;
+    const caida = H * 0.62; // cuánto baja la panza de adelante
+    const rx = H * 0.42; // cuánto sobresalen las tapas en media caña
+    const ry = (W + caida) / 2;
+    const atras = agregar(obras, "g", { transform: ubicar });
+    // Interior: la pared del fondo de la media caña (con luz arriba, sombra abajo).
+    agregar(atras, "path", { class: "canal-interior", d: `M0 ${-W} L${L} ${-W} L${L} 0 L0 0 Z` });
+    agregar(atras, "path", { class: "canal-borde-atras", d: `M0 ${-W} L${L} ${-W}` });
+    // Ganchos que la sostienen, sobre el borde de atrás.
+    const n = Math.max(1, Math.floor(L / 190));
+    for (let k = 1; k <= n; k++) {
+      const x = (L / (n + 1)) * k;
+      agregar(atras, "path", { class: "canal-gancho", d: `M${x - 5} ${-W - 7} L${x} ${-W - 7} L${x} ${-W + 2}` });
+    }
+    const frente = agregar(frentes, "g", { transform: ubicar });
+    // Cara de adelante: la panza curva de la media caña (clara arriba, oscura abajo).
+    agregar(frente, "path", { class: "canal-frente", d: `M0 0 L${L} 0 L${L} ${caida * 0.7} Q${L} ${caida} ${L - 4} ${caida} L4 ${caida} Q0 ${caida} 0 ${caida * 0.7} Z` });
+    // Labio enrollado: un reflejo claro arriba y la línea de abajo.
+    agregar(frente, "path", { class: "canal-labio", d: `M0 0 L${L} 0` });
+    agregar(frente, "path", { class: "canal-labio-luz", d: `M2 ${-1.2} L${L - 2} ${-1.2}` });
+    // Tapa del extremo alto: la sección en "D", cerrada.
+    agregar(frente, "path", { class: "canal-tapa", d: `M0 ${-W} A ${rx} ${ry} 0 0 0 0 ${caida} Z` });
+    // Boca del extremo bajo: la media caña abierta, con el interior oscuro.
+    agregar(frente, "path", { class: "canal-boca-adentro", d: `M${L} ${-W} A ${rx} ${ry} 0 0 1 ${L} ${caida} Z` });
+    agregar(frente, "path", { class: "canal-boca", d: `M${L} ${-W} A ${rx} ${ry} 0 0 1 ${L} ${caida} M${L} ${-W} L${L} ${caida}` });
+    // Línea por donde rueda la gota (en coordenadas de la página).
+    const ux = (B.x - A.x) / L;
+    const uy = (B.y - A.y) / L;
+    // Hacia dónde queda "abajo" en la canaleta (el eje y local, ya girado) y a qué altura va
+    // la gota: dentro del canal, entre el borde de atrás y el labio.
+    const g = (giro * Math.PI) / 180;
+    const nx = -Math.sin(g);
+    const ny = Math.cos(g);
+    const off = -W * 0.42;
+    const sobre = (t) => ({ x: A.x + ux * L * t + nx * off, y: A.y + uy * L * t + ny * off });
+    return { L, sobre, A, B };
+  }
+
   function medir() {
     r = radioGota();
     leerColores();
-    const alto = Math.max(16, r * 2 + 6); // alto del canal: la gota entra justo
-    const ancho = r * 2 + 6; // ancho del caño
+    const H = r * 2.4 + 12; // alto de la canaleta
+    const W = H * 0.55; // lo que se ve del interior desde arriba
     const obstaculos = [...document.querySelectorAll(OBSTACULOS)].map(rectDoc).filter((o) => o.b > o.t);
-    // El borde de arriba de cada proyecto también es una línea que no se cruza.
-    document.querySelectorAll("article.caso").forEach((c) => {
-      const b = rectDoc(c);
-      obstaculos.push({ l: b.l, r: b.r, t: b.t - 2, b: b.t + 2 });
-    });
     const solapa = (o, x0, x1) => o.r > Math.min(x0, x1) - 6 && o.l < Math.max(x0, x1) + 6;
-    // Hueco libre entre "y" y lo próximo que hay abajo en esa franja horizontal.
+    // Lo próximo que hay abajo (o arriba) de "y" en esa franja horizontal.
     const huecoAbajo = (y, x0, x1) => obstaculos.filter((o) => o.t >= y - 1 && solapa(o, x0, x1)).reduce((m, o) => Math.min(m, o.t), Infinity);
     const huecoArriba = (y, x0, x1) => obstaculos.filter((o) => o.b <= y + 1 && o.t < y && solapa(o, x0, x1)).reduce((m, o) => Math.max(m, o.b), -Infinity);
 
-    // El caño baja por el margen del lado contrario al riel (que está en el otro margen).
-    const contenido = rectDoc(document.querySelector(".hero-name"));
-    const izq = contenido.l;
-    const der = document.documentElement.clientWidth - izq;
+    // Carriles para caer: el margen izquierdo y el derecho (entre el riel y el texto si el riel
+    // está de ese lado). Cada tramo usa el más cercano a la letra de salida.
+    const ancho = document.documentElement.clientWidth;
+    const izq = rectDoc(document.querySelector(".hero-name")).l;
+    const der = ancho - izq;
     const riel = document.querySelector(".recorrido")?.getBoundingClientRect();
-    const rielIzquierda = riel && riel.left < innerWidth / 2;
-    const lado = rielIzquierda ? 1 : -1; // 1: margen derecho, -1: margen izquierdo
-    const margen = lado > 0 ? document.documentElement.clientWidth - der : izq;
-    const carril = lado > 0 ? der + Math.max(ancho / 2 + 2, margen / 2) : Math.max(ancho / 2 + 1, izq / 2);
+    const rielX = riel ? riel.left + scrollX : null;
+    const carrilIzq = rielX !== null && rielX < izq ? (rielX + izq) / 2 + 4 : Math.max(r + 3, izq / 2);
+    const carrilDer = rielX !== null && rielX > der ? (der + rielX) / 2 - 4 : Math.min(ancho - r - 3, der + (ancho - der) / 2);
+    const PEND_MAX = Math.tan((16 * Math.PI) / 180); // inclinación máxima
 
+    // Dónde cae sobre el título: por el espacio libre más ancho de la línea de arriba
+    // ("01 Producto…") que quede sobre la primera línea del título.
+    function dondeCae(titulo, caja, tam, meta) {
+      const rango = document.createRange();
+      rango.selectNodeContents(titulo);
+      const linea1 = rango.getClientRects()[0];
+      const finLinea = linea1 ? caja.l + linea1.width : caja.r;
+      const xLetra = caja.l + tam * 0.32;
+      if (!meta) return xLetra;
+      const ocupado = [...meta.children].map((c) => c.getBoundingClientRect()).map((c) => [c.left + scrollX, c.right + scrollX]).sort((a, b) => a[0] - b[0]);
+      const desdeX = caja.l + tam * 0.15;
+      const hastaX = finLinea - tam * 0.15;
+      let mejor = null;
+      let cursor = desdeX;
+      for (const [l, rr] of [...ocupado, [Infinity, Infinity]]) {
+        const fin = Math.min(l, hastaX);
+        if (fin - cursor > (mejor ? mejor[1] - mejor[0] : 0)) mejor = [cursor, fin];
+        cursor = Math.max(cursor, rr);
+        if (cursor >= hastaX) break;
+      }
+      return mejor && mejor[1] - mejor[0] >= r * 2 + 4 ? (mejor[0] + mejor[1]) / 2 : xLetra;
+    }
+
+    obras.replaceChildren();
+    frentes.replaceChildren();
     const fuentes = [marek, ...titulos];
     tramos = titulos.map((titulo, i) => {
       const desde = pieDeLetra(fuentes[i]);
-      // Hasta dónde llega la letra de salida, contando lo que baja de la línea (la caja del
-      // título es más baja que sus letras).
       const fuente = rectDoc(fuentes[i]);
       fuente.b = Math.max(fuente.b, desde.y + desde.tam * 0.3);
       const caja = rectDoc(titulo);
       const tam = parseFloat(getComputedStyle(titulo).fontSize);
       const meta = titulo.closest(".caso")?.querySelector(".caso-meta");
-      // Dónde cae sobre el título. Si entre la línea de arriba ("01 Producto…") y el título hay
-      // lugar para la canaleta, va por ahí y la gota cae sobre la primera letra. Si no, la
-      // canaleta va más arriba y la gota cae pasando el final de esa línea, para no atravesarla.
-      const xLetra = caja.l + tam * 0.32;
-      // Borde de arriba de las letras (la caja del título es más baja que ellas).
-      const cajaLetras = (() => {
+      const letras = (() => {
         const rg = document.createRange();
         rg.selectNodeContents(titulo);
         const c = rg.getClientRects()[0];
         return c ? Math.min(caja.t, c.top + scrollY) : caja.t;
       })();
-      const sobreTitulo = huecoArriba(caja.t - 1, xLetra, carril);
-      const porDebajo = Number.isFinite(sobreTitulo) && cajaLetras - sobreTitulo >= alto + 8;
-      const finMeta = meta ? [...meta.children].reduce((m, c) => Math.max(m, c.getBoundingClientRect().right + scrollX), caja.l) : caja.l;
-      // Ancho real de la primera línea del título (no el de su columna).
-      const rango = document.createRange();
-      rango.selectNodeContents(titulo);
-      const linea1 = rango.getClientRects()[0];
-      const finLinea = linea1 ? caja.l + linea1.width : caja.r;
-      // Si va por arriba, cae por el espacio libre más ancho de esa línea que quede sobre el
-      // título (entre dos palabras o pasando el final), para no atravesar texto.
-      let xCae = xLetra;
-      if (!porDebajo && meta) {
-        const ocupado = [...meta.children].map((c) => c.getBoundingClientRect()).map((c) => [c.left + scrollX, c.right + scrollX]).sort((a, b) => a[0] - b[0]);
-        const desdeX = caja.l + tam * 0.15;
-        const hastaX = finLinea - tam * 0.15;
-        let mejor = null;
-        let cursor = desdeX;
-        for (const [l, rr] of [...ocupado, [Infinity, Infinity]]) {
-          const fin = Math.min(l, hastaX);
-          if (fin - cursor > (mejor ? mejor[1] - mejor[0] : 0)) mejor = [cursor, fin];
-          cursor = Math.max(cursor, rr);
-          if (cursor >= hastaX) break;
-        }
-        if (mejor && mejor[1] - mejor[0] >= r * 2 + 2) xCae = (mejor[0] + mejor[1]) / 2;
-        else xCae = limitar(finMeta + tam * 0.25, xLetra, finLinea - tam * 0.3);
-      }
-      const hasta = { x: xCae, y: caja.t + tam * 0.16 };
+      const xCae = dondeCae(titulo, caja, tam, meta);
+      const hasta = { x: xCae, y: letras + tam * 0.22 };
 
-      // Canaleta 1: en el hueco debajo de la letra de salida, de la letra hacia el margen.
-      const ab = huecoAbajo(fuente.b, desde.x, carril);
-      const g1 = Number.isFinite(ab) ? ab - fuente.b : 140;
-      const y1a = fuente.b + Math.max(alto / 2 + 2, g1 * 0.32);
-      const y1b = fuente.b + Math.max(alto / 2 + 6, Math.min(g1 - alto / 2 - 2, g1 * 0.68));
-      const x1a = desde.x - lado * (r * 2.4);
-      // Canaleta 2: del margen hacia donde cae, en el hueco elegido arriba.
-      const tope = porDebajo ? cajaLetras : meta ? rectDoc(meta).t : cajaLetras;
-      const arr = porDebajo ? sobreTitulo : huecoArriba(tope - 1, xCae, carril);
-      const g2t = Number.isFinite(arr) ? arr : tope - 120;
-      const g2 = tope - g2t;
-      const y2a = g2t + Math.max(alto / 2 + 2, g2 * 0.3);
-      const y2b = g2t + Math.max(alto / 2 + 6, Math.min(g2 - alto / 2 - 2, g2 * 0.66));
+      // Canaleta 1: debajo de la letra, hacia el margen más cercano. Baja lo más que deja el
+      // hueco libre, así se nota la pendiente.
+      const carril = Math.abs(desde.x - carrilIzq) <= Math.abs(carrilDer - desde.x) ? carrilIzq : carrilDer;
+      const dir1 = Math.sign(carril - desde.x) || -1;
+      const A1x = desde.x - dir1 * r * 2.8;
+      const B1x = carril - dir1 * r * 0.4;
+      const tope1 = huecoAbajo(fuente.b, A1x, B1x);
+      const piso1 = Number.isFinite(tope1) ? tope1 - H * 0.75 - 6 : fuente.b + 160;
+      const A1y = fuente.b + W + 6;
+      const L1x = Math.abs(B1x - A1x);
+      const B1y = Math.max(A1y + 6, Math.min(piso1, A1y + L1x * PEND_MAX));
+      const c1 = dibujarCanaleta({ x: A1x, y: A1y }, { x: B1x, y: B1y }, H, W);
 
-      // Camino de la gota (siempre bajando): gotea, rueda, baja por el caño, rueda y cae.
-      const y1en = lerp(y1a, y1b, (desde.x - x1a) / (carril - x1a)); // altura del canal bajo la letra
-      const puntos = [
-        desde,
-        { x: desde.x, y: y1en },
-        { x: carril, y: y1b },
-        { x: carril, y: y2a },
-        { x: xCae, y: y2b },
-        { x: xCae, y: hasta.y },
-      ];
-      return {
-        i,
-        desde,
-        hasta,
-        titulo,
-        puntos,
-        obra: { x1a, y1a, y1b, y2a, y2b, xCae, carril, alto, ancho, lado },
-        colgada: Math.max(r * 1.5, y1en - desde.y - r * 1.2),
+      // Arriba del proyecto hay un hueco grande: ahí van dos canaletas en zigzag (una cruza
+      // hacia el otro lado y la otra vuelve hacia el título), como una bajada de bolitas. Si el
+      // hueco no alcanza, una sola canaleta del margen hacia donde cae.
+      const tope = meta ? rectDoc(meta).t : letras;
+      const piso = tope - H * 0.75 - 8;
+      const techo = huecoArriba(tope - 1, Math.min(carril, xCae, izq), Math.max(carril, xCae, der));
+      const arriba = Math.max(Number.isFinite(techo) ? techo : tope - 240, B1y + H) + W + 10;
+      const lejos = carril < ancho / 2 ? der - r * 4 : izq + r * 4;
+      const dosTramos = piso - arriba > H * 3 + 40 && Math.abs(lejos - xCae) > 200;
+      const canales = [];
+      const rodar = (Ax, Ay, Bx, By) => {
+        const Lx = Math.abs(Bx - Ax);
+        const yB = Math.max(Ay + 6, Math.min(By, Ay + Lx * PEND_MAX));
+        canales.push({ c: dibujarCanaleta({ x: Ax, y: Ay }, { x: Bx, y: yB }, H, W), Ax, Lx });
       };
+      if (dosTramos) {
+        const medio = (arriba + piso) / 2;
+        const dirA = Math.sign(lejos - carril) || 1;
+        rodar(carril - dirA * r * 2.8, arriba, lejos, medio - H * 0.6);
+        const finA = canales[0].c.sobre(1);
+        rodar(finA.x + dirA * r * 2.8, medio + H * 0.6, xCae - dirA * r * 0.4, piso);
+      } else {
+        const dir2 = Math.sign(xCae - carril) || 1;
+        rodar(carril - dir2 * r * 2.8, Math.max(arriba, piso - Math.abs(xCae - carril) * PEND_MAX), xCae + dir2 * r * 0.4, piso);
+      }
+
+      // Camino de la gota (siempre bajando): gotea en la canaleta 1, rueda, cae por el margen,
+      // rueda por las canaletas de abajo y cae sobre el título.
+      const en1 = c1.sobre(limitar(Math.abs(desde.x - A1x) / L1x));
+      const fin1 = c1.sobre(1);
+      const puntos = [desde, { x: desde.x, y: en1.y }, fin1];
+      let x = fin1.x;
+      for (const { c, Ax, Lx } of canales) {
+        const en = c.sobre(limitar(Math.abs(x - Ax) / Lx));
+        const fin = c.sobre(1);
+        puntos.push({ x, y: en.y }, fin);
+        x = fin.x;
+      }
+      puntos.push({ x, y: hasta.y });
+      hasta.x = x;
+      return { i, desde, hasta, titulo, puntos, colgada: Math.max(r * 1.5, en1.y - desde.y - r * 1.2) };
     });
 
-    // Dibujar las canaletas, los caños y los rastros; muestrear cada camino.
-    obras.replaceChildren();
-    frentes.replaceChildren();
-    rastros.replaceChildren();
     tramos.forEach((tr) => {
-      const o = tr.obra;
-      const c1 = canaleta(o.x1a, o.y1a, o.carril + o.lado * (o.ancho / 2 + 4), o.y1b, o.alto);
-      const c2 = canaleta(o.carril + o.lado * (o.ancho / 2 + 4), o.y2a, o.xCae - o.lado * (o.alto * 0.15), o.y2b, o.alto);
-      for (const c of [c1, c2]) {
-        agregar(obras, "path", { class: "gota-canal", d: c.cuerpo });
-        agregar(frentes, "path", { class: "gota-canal-labio", d: c.labio });
-      }
-      // Caño de bajada: embudo debajo de la punta de la canaleta 1 y tubo hasta la canaleta 2.
-      const w = o.ancho / 2;
-      const yEmb = o.y1b + o.alto * 0.35;
-      const yTubo = yEmb + w * 1.4;
-      const yFin = o.y2a - o.alto * 0.9;
-      if (yFin > yTubo + 10) {
-        agregar(obras, "path", {
-          class: "gota-cano",
-          d: `M${o.carril - w * 1.8} ${yEmb} L${o.carril - w} ${yTubo} L${o.carril - w} ${yFin} M${o.carril + w * 1.8} ${yEmb} L${o.carril + w} ${yTubo} L${o.carril + w} ${yFin}`,
-        });
-        agregar(obras, "path", { class: "gota-cano-boca", d: `M${o.carril - w - 2} ${yFin} L${o.carril + w + 2} ${yFin}` });
-      }
-      // Camino de la gota (sólo para calcular por dónde va; no se dibuja entero).
+      // Camino de la gota (sólo para calcular por dónde va; no se dibuja).
       const camino = document.createElementNS(SVG, "path");
-      camino.setAttribute("d", caminoSuave(tr.puntos));
+      camino.setAttribute("d", caminoSuave(tr.puntos, 10));
       tr.largo = camino.getTotalLength();
       tr.muestras = [];
       for (let s = 0; s <= tr.largo; s += 5) {
@@ -330,17 +375,7 @@ function iniciar() {
       }
       const ult = camino.getPointAtLength(tr.largo);
       tr.muestras.push({ s: tr.largo, x: ult.x, y: ult.y });
-      // El rastro mojado va en partes (goteo, canaleta, caño, canaleta, caída): al avanzar se
-      // repinta sólo la parte por la que va la gota, no medio recorrido.
-      tr.trozos = tr.puntos.slice(0, -1).map((a, k) => {
-        const b = tr.puntos[k + 1];
-        const largo = Math.hypot(b.x - a.x, b.y - a.y);
-        const trazo = agregar(rastros, "path", { class: "gota-rastro", d: `M${a.x} ${a.y} L${b.x} ${b.y}` });
-        trazo.style.strokeDasharray = `0 ${largo + 10}`;
-        return { a, b, largo, trazo, hecho: 0 };
-      });
     });
-    tramoPintado = -1;
     pedir();
   }
 
@@ -422,7 +457,6 @@ function iniciar() {
   let vel = 0;
   let pedido = false;
   let primeraVez = true;
-  let tramoPintado = -1;
   const VEL_MAX = 15; // px por cuadro
 
   function objetivo() {
@@ -474,42 +508,6 @@ function iniciar() {
       if (meta.fin && gota.s >= tramos[gota.i].largo - 0.5) llenar(tramos[gota.i], true);
     }
     vel = lerp(vel, gota.s - antes, 0.3);
-
-    // Rastro mojado: cada parte del tramo, llena hasta donde pasó la gota. Sólo se toca la
-    // parte que cambió.
-    const pintarRastro = (tr, k) => {
-      const todo = k < gota.i || (meta.fin && llenos.has(tr.titulo));
-      const nada = k > gota.i;
-      const pt = !todo && !nada ? punto(tr, gota.s) : null;
-      // Parte en la que está la gota: la más cercana a su posición.
-      let actual = -1;
-      if (pt) {
-        let mejor = Infinity;
-        tr.trozos.forEach((t, j) => {
-          const vx = t.b.x - t.a.x;
-          const vy = t.b.y - t.a.y;
-          const u = limitar(((pt.x - t.a.x) * vx + (pt.y - t.a.y) * vy) / (t.largo * t.largo || 1));
-          const d = Math.hypot(t.a.x + vx * u - pt.x, t.a.y + vy * u - pt.y);
-          if (d < mejor - 0.5) {
-            mejor = d;
-            actual = j;
-            t.u = u;
-          }
-        });
-      }
-      const color = mezcla(colores[k], colores[k + 1], todo ? 1 : suave(limitar(gota.s / tr.largo)));
-      tr.trozos.forEach((t, j) => {
-        const hecho = todo || j < actual ? t.largo : j === actual ? t.largo * t.u : 0;
-        if (Math.abs(hecho - t.hecho) < 4 && hecho !== t.largo && hecho !== 0) return;
-        t.hecho = hecho;
-        t.trazo.style.strokeDasharray = `${hecho} ${t.largo + 10}`;
-        t.trazo.setAttribute("stroke", color);
-      });
-    };
-    if (gota.i !== tramoPintado || meta.fin) {
-      tramos.forEach(pintarRastro);
-      tramoPintado = gota.i;
-    } else pintarRastro(tramos[gota.i], gota.i);
 
     const tr = tramos[gota.i];
     if (llenos.has(tr.titulo)) esconder();
