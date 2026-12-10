@@ -53,8 +53,9 @@ export function pieDeLetra(el) {
 }
 
 // Letras de "Marek": dónde queda el punto final (redondo, apoyado en la línea, después de la
-// "k") y la cima de cada letra, donde rebota el punto al ir hacia la barra. En coordenadas del
-// documento, sin contar animaciones del texto. La entrada (intro3d.js) aterriza en el punto.
+// "k") y el camino que hace la gota por adentro de las letras (de la "k" a la "M", siguiendo
+// los trazos). En coordenadas del documento, sin contar animaciones del texto. La entrada
+// (intro3d.js) aterriza en el punto.
 export function letrasDeMarek(r) {
   if (!marek) return null;
   const caminante = document.createTreeWalker(marek, NodeFilter.SHOW_TEXT);
@@ -73,10 +74,13 @@ export function letrasDeMarek(r) {
   }
   const estilo = getComputedStyle(texto.parentElement);
   const tam = parseFloat(estilo.fontSize);
-  lienzoMedir.font = `${estilo.fontStyle} ${estilo.fontWeight} ${estilo.fontSize} ${estilo.fontFamily}`;
+  const fuente = `${estilo.fontStyle} ${estilo.fontWeight} ${estilo.fontSize} ${estilo.fontFamily}`;
+  lienzoMedir.font = fuente;
   const cadena = texto.textContent;
-  const cimas = [];
+  const letras = [];
   let base = 0;
+  let arriba = 0;
+  let iniTinta = Infinity;
   let finTinta = 0;
   for (let i = 0; i < cadena.length; i++) {
     if (!cadena[i].trim()) continue;
@@ -86,15 +90,100 @@ export function letrasDeMarek(r) {
     const c = rango.getBoundingClientRect();
     const m = lienzoMedir.measureText(cadena[i]);
     const izq = c.left - dx + scrollX;
-    base = c.top - dy + scrollY + (m.fontBoundingBoxAscent ?? tam * 0.8);
-    const tintaI = izq - (m.actualBoundingBoxLeft ?? 0);
-    const tintaD = izq + (m.actualBoundingBoxRight ?? c.width);
-    const alto = m.actualBoundingBoxAscent ?? tam * 0.5;
-    // La cursiva corre la parte de arriba de la letra hacia la derecha.
-    cimas.push({ x: (tintaI + tintaD) / 2 + alto * 0.1, y: base - alto - r * 0.95 });
-    finTinta = tintaD;
+    const ascenso = m.fontBoundingBoxAscent || tam * 0.8;
+    arriba = c.top - dy + scrollY;
+    base = arriba + ascenso;
+    iniTinta = Math.min(iniTinta, izq - (m.actualBoundingBoxLeft || 0));
+    finTinta = izq + (m.actualBoundingBoxRight || c.width);
+    letras.push({ letra: cadena[i], izq, ascenso });
   }
-  return { punto: { x: finTinta + tam * 0.05 + r, y: base - r }, cimas, tam };
+  const punto = { x: finTinta + tam * 0.05 + r, y: base - r };
+  const xAlto = lienzoMedir.measureText("x").actualBoundingBoxAscent || tam * 0.45;
+  return { punto, tam, base, camino: caminoPorLetras(letras, fuente, { iniTinta, arriba, base, punto, tam, xAlto, r }) };
+}
+
+// Dibuja "Marek" en un lienzo chico, cada letra en su lugar, y recorre las columnas de la
+// derecha a la izquierda buscando el trazo más cercano: la gota va por el medio del trazo,
+// sube y baja con él, y entre letras se acomoda a media altura. Devuelve puntos del documento
+// con su distancia recorrida.
+function caminoPorLetras(letras, fuente, { iniTinta, arriba, base, punto, tam, xAlto, r }) {
+  const margen = Math.ceil(r * 3);
+  const x0 = Math.floor(iniTinta) - margen;
+  const ancho = Math.ceil(punto.x - x0 + margen);
+  const alto = Math.ceil(tam * 1.4);
+  const lienzo = document.createElement("canvas");
+  lienzo.width = ancho;
+  lienzo.height = alto;
+  const ctx = lienzo.getContext("2d", { willReadFrequently: true });
+  ctx.font = fuente;
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#000";
+  for (const l of letras) ctx.fillText(l.letra, l.izq - x0, l.ascenso);
+  let datos;
+  try {
+    datos = ctx.getImageData(0, 0, ancho, alto).data;
+  } catch {
+    datos = null;
+  }
+  const medio = base - arriba - xAlto * 0.5;
+  const alcance = tam * 0.4;
+  let y = punto.y - arriba;
+  const ys = [];
+  const xIni = Math.round(punto.x - x0);
+  const xFin = Math.max(0, Math.round(iniTinta - x0 - r * 0.5));
+  for (let x = xIni; x >= xFin; x--) {
+    let objetivo = medio;
+    if (datos) {
+      let mejor = Infinity;
+      let desde = -1;
+      for (let yy = 0; yy <= alto; yy++) {
+        const hay = yy < alto && datos[(yy * ancho + x) * 4 + 3] > 110;
+        if (hay && desde < 0) desde = yy;
+        else if (!hay && desde >= 0) {
+          const centro = (desde + yy - 1) / 2;
+          const d = Math.abs(centro - y);
+          if (d < mejor && d < alcance) {
+            mejor = d;
+            objetivo = centro;
+          }
+          desde = -1;
+        }
+      }
+    }
+    y += limitar(objetivo - y, -1.4, 1.4);
+    ys.push(y);
+  }
+  // Suavizado (dos pasadas de promedio) para que el recorrido sea líquido, sin quiebres.
+  for (let pasada = 0; pasada < 2; pasada++) {
+    const copia = ys.slice();
+    for (let i = 0; i < ys.length; i++) {
+      let suma = 0;
+      let n = 0;
+      for (let k = -5; k <= 5; k++) {
+        const v = copia[i + k];
+        if (v !== undefined) {
+          suma += v;
+          n++;
+        }
+      }
+      ys[i] = suma / n;
+    }
+  }
+  const camino = [];
+  let largo = 0;
+  for (let i = 0; i < ys.length; i += 2) {
+    const p = { x: x0 + xIni - i, y: arriba + ys[i] };
+    if (i === 0) {
+      p.x = punto.x;
+      p.y = punto.y;
+    } else {
+      const q = camino[camino.length - 1];
+      largo += Math.hypot(p.x - q.x, p.y - q.y);
+    }
+    p.s = largo;
+    camino.push(p);
+  }
+  return camino;
 }
 
 // Radio de la gota según el tamaño de la "k".
@@ -135,6 +224,15 @@ function capa(clase, lado = 90) {
       path.setAttribute("transform", `rotate(${giro.toFixed(1)}) scale(${escalaX.toFixed(3)} 1)`);
       path.setAttribute("fill", color);
     },
+    // Una forma ya armada alrededor de (x, y): la gota con su cola dentro de las letras.
+    dibujar(x, y, forma, color) {
+      svg.style.transform = `translate3d(${x - lado / 2}px, ${y - lado / 2}px, 0)`;
+      svg.style.visibility = "visible";
+      path.setAttribute("d", forma);
+      path.dataset.forma = "";
+      path.removeAttribute("transform");
+      path.setAttribute("fill", color);
+    },
     // Aplastar en vertical (al caer): se suma a lo que ya tiene.
     aplastar(escalaY) {
       const t = path.getAttribute("transform") || "";
@@ -150,7 +248,7 @@ function iniciar() {
   if (!marek || !titulos.length || !nav) return;
   raiz.classList.add("gota-activa");
 
-  const gota = capa("gota-principal");
+  const gota = capa("gota-principal", 160);
 
   // Colores: el acento, el de la bola del riel (cambia por sección) y el de cada proyecto.
   const muestra = document.createElement("span");
@@ -177,31 +275,88 @@ function iniciar() {
   let letras = null;
   let r = 8;
   let rRiel = 8;
-  let saltos = []; // puntos donde se apoya: el punto final y las cimas de las letras
+  let barraIzquierda = true;
+  let caja = { left: 0, top: 0 }; // la barra es fija: se mide al cambiar el tamaño
+  let cajasTitulo = new Map(); // títulos en coordenadas del documento (sin leer el DOM por cuadro)
+  let finLetras = 200; // scroll en el que la gota sale de las letras
   function medir() {
     r = radioGota();
-    rRiel = innerWidth >= 1360 ? 10 : innerWidth >= 720 ? 8 : 6;
+    rRiel = innerWidth >= 1360 ? 10 : innerWidth >= 720 ? 8 : 7;
     letras = letrasDeMarek(r);
+    const cn = nav.getBoundingClientRect();
+    caja = { left: cn.left, top: cn.top };
     if (letras) {
-      // Si la barra está del lado de la "M", rebota letra por letra (k, e, r, a, M) hasta ella;
-      // si está del lado de la "k", salta directo desde el punto.
-      const barraIzquierda = nav.getBoundingClientRect().left < letras.punto.x - scrollX;
-      saltos = barraIzquierda ? [letras.punto, ...[...letras.cimas].reverse()] : [letras.punto];
+      barraIzquierda = caja.left < letras.punto.x - scrollX;
+      // La gota termina de recorrer las letras mientras "Marek" todavía se ve.
+      finLetras = limitar(letras.base - 170, 90, 420);
     }
+    cajasTitulo = new Map(
+      titulos.map((t) => {
+        const c = t.getBoundingClientRect();
+        return [t, { top: c.top + scrollY, bottom: c.bottom + scrollY, left: c.left + scrollX, tam: parseFloat(getComputedStyle(t).fontSize) }];
+      }),
+    );
     leerColores();
     pedir();
   }
 
-  // Cuánto hay que bajar para llegar a la barra (mientras "Marek" se sigue viendo).
-  const RECORRIDO = () => (letras ? limitar(letras.cimas[0].y - 140, 120, 320) : 240);
-  let avance = 0; // saltos hechos (con decimales); va hacia lo que pide el scroll a su ritmo
-
   // Dónde está la bola del riel (en la pantalla).
   const enRiel = () => {
-    const caja = nav.getBoundingClientRect();
     const e = nav.estadoBola ?? { y: 0, estiramiento: 0 };
     return { x: caja.left, y: caja.top + e.y, estiramiento: e.estiramiento };
   };
+
+  // Punto del recorrido a una distancia s (en la pantalla). Tramos: por adentro de las letras
+  // (de la "k" a la "M"), la salida hasta la línea de la barra (si la barra está del lado de la
+  // "k", pasa por debajo de la palabra, así nunca cruza texto) y la barra hasta la bola.
+  function armarTramos(riel) {
+    const cam = letras.camino;
+    const fin = cam[cam.length - 1];
+    const e = { x: fin.x - scrollX, y: fin.y - scrollY };
+    const puntos = [e];
+    if (barraIzquierda) puntos.push({ x: riel.x, y: e.y });
+    else {
+      const abajo = letras.base + letras.tam * 0.16 - scrollY;
+      puntos.push({ x: e.x - r, y: abajo }, { x: riel.x, y: abajo });
+    }
+    puntos.push({ x: riel.x, y: riel.y });
+    const tramos = [];
+    let s = fin.s;
+    for (let i = 1; i < puntos.length; i++) {
+      const l = Math.hypot(puntos[i].x - puntos[i - 1].x, puntos[i].y - puntos[i - 1].y);
+      tramos.push({ a: puntos[i - 1], b: puntos[i], desde: s, largo: l });
+      s += l;
+    }
+    return { tramos, total: s, enLetras: fin.s };
+  }
+  function puntoEn(s, rec) {
+    const cam = letras.camino;
+    if (s <= rec.enLetras) {
+      s = Math.max(0, s);
+      // Búsqueda binaria en el camino de las letras.
+      let lo = 0;
+      let hi = cam.length - 1;
+      while (hi - lo > 1) {
+        const m = (lo + hi) >> 1;
+        if (cam[m].s <= s) lo = m;
+        else hi = m;
+      }
+      const a = cam[lo];
+      const b = cam[hi];
+      const u = b.s > a.s ? (s - a.s) / (b.s - a.s) : 0;
+      return { x: lerp(a.x, b.x, u) - scrollX, y: lerp(a.y, b.y, u) - scrollY, tramo: -1 };
+    }
+    for (let i = 0; i < rec.tramos.length; i++) {
+      const t = rec.tramos[i];
+      if (s <= t.desde + t.largo || i === rec.tramos.length - 1) {
+        const u = t.largo ? limitar((s - t.desde) / t.largo) : 1;
+        return { x: lerp(t.a.x, t.b.x, u), y: lerp(t.a.y, t.b.y, u), tramo: i };
+      }
+    }
+  }
+
+  let avance = 0; // distancia recorrida (px); va hacia lo que pide el scroll, a su ritmo
+  let velocidad = 0;
 
   // Temblor: al frenar o al soltar una gotita, la gota se ensancha y angosta un momento.
   let temblor = { desde: -1e9, fuerza: 0 };
@@ -224,12 +379,14 @@ function iniciar() {
   function llenar(t, punto, animado) {
     if (llenos.has(t)) return;
     llenos.add(t);
-    const caja = t.getBoundingClientRect();
-    const gx = punto.x - scrollX - caja.left;
-    const gy = punto.y - scrollY - caja.top;
+    const c = cajasTitulo.get(t);
+    const ancho = t.offsetWidth;
+    const altoT = t.offsetHeight;
+    const gx = punto.x - c.left;
+    const gy = punto.y - c.top;
     t.style.setProperty("--gx", `${gx}px`);
     t.style.setProperty("--gy", `${gy}px`);
-    const total = Math.hypot(Math.max(gx, caja.width - gx), Math.max(gy, caja.height - gy)) + 20;
+    const total = Math.hypot(Math.max(gx, ancho - gx), Math.max(gy, altoT - gy)) + 20;
     if (!animado) {
       t.style.setProperty("--gr", `${total}px`);
       t.classList.add("gota-llena");
@@ -279,22 +436,40 @@ function iniciar() {
     requestAnimationFrame(paso);
   }
 
+  // Dónde cae la gotita en un título: sobre su primera letra.
+  const blanco = (t) => {
+    const c = cajasTitulo.get(t);
+    return { x: c.left + c.tam * 0.32, y: c.top + c.tam * 0.28 };
+  };
+
   // Soltar una gotita desde el riel hasta la primera letra del título.
   function lanzar(t, desde) {
-    const caja = t.getBoundingClientRect();
-    const tam = parseFloat(getComputedStyle(t).fontSize);
-    const hasta = { x: caja.left + tam * 0.32 + scrollX, y: caja.top + tam * 0.28 + scrollY };
     const inicio = { x: desde.x + scrollX, y: desde.y + scrollY };
-    vuelos.push({ t, inicio, hasta, desde: performance.now(), dur: 650, capa: capa("gota-vuela", 60) });
+    vuelos.push({ t, inicio, hasta: blanco(t), desde: performance.now(), dur: 650, capa: capa("gota-vuela", 60) });
     llenos.add(t); // reservado: se llena al llegar
     temblar(0.35);
+  }
+
+  // La gota dentro de las letras: cabeza redonda y una cola de gotas más chicas que la sigue
+  // por el mismo trazo (más larga cuanto más rápido va), todo en una sola forma.
+  function cuerpoLiquido(rec, cabeza, rc) {
+    const sep = rc * 0.75 + Math.min(Math.abs(velocidad), 14) * 0.5;
+    let d = circulo(redondo(rc));
+    for (let k = 1; k <= 6; k++) {
+      const p = puntoEn(avance - k * sep, rec);
+      const ox = redondo(p.x - cabeza.x);
+      const oy = redondo(p.y - cabeza.y);
+      const rk = redondo(rc * (1 - k * 0.13));
+      d += ` M${ox - rk} ${oy} A ${rk} ${rk} 0 1 0 ${ox + rk} ${oy} A ${rk} ${rk} 0 1 0 ${ox - rk} ${oy} Z`;
+    }
+    return d;
   }
 
   let pedido = false;
   let primeraVez = true;
   function cuadro(ahora) {
     pedido = false;
-    if (!letras) return;
+    if (!letras || letras.camino.length < 2) return;
     let seguir = false;
     const s = scrollY;
     const alto = innerHeight;
@@ -305,61 +480,55 @@ function iniciar() {
     const tiembla = tt < 0.9 ? temblor.fuerza * Math.sin(tt * 26) * Math.exp(-tt * 5) : 0;
     if (tt < 0.9) seguir = true;
 
-    // Saltos: el scroll dice hasta dónde debería llegar; el punto va a su ritmo (cada salto
-    // completo, sin teletransportarse) aunque se baje rápido. Tramos: de apoyo en apoyo (punto
-    // final y cimas de las letras), un salto hasta la línea de la barra a esa misma altura (así
-    // nunca cruza el texto de arriba) y una subida por la barra hasta el lugar de la bola.
-    const total = saltos.length + 1;
-    const objetivo = limitar(s / RECORRIDO()) * total;
+    // El scroll dice hasta dónde debería llegar; la gota va a su ritmo (fluye, sin saltar)
+    // aunque se baje rápido: hasta "finLetras" recorre las letras y en 90 px más llega a la bola.
+    const rec = armarTramos(riel);
+    const objetivo =
+      s <= finLetras ? (s / finLetras) * rec.enLetras : lerp(rec.enLetras, rec.total, limitar((s - finLetras) / 90));
     if (primeraVez) avance = objetivo;
-    const paso = 1 / 15; // un tramo cada ~15 cuadros
-    avance += limitar(objetivo - avance, -paso, paso);
-    if (Math.abs(objetivo - avance) > 1e-3) seguir = true;
-    const enBarra = avance >= total - 1e-3;
-    const apoyo = (k) => ({ x: saltos[k].x - scrollX, y: saltos[k].y - scrollY });
-    const ultimo = apoyo(saltos.length - 1);
-    const pieBarra = { x: riel.x, y: ultimo.y };
+    const antes = avance;
+    const falta = objetivo - avance;
+    avance += Math.abs(falta) < 0.4 ? falta : limitar(falta * 0.12, -11, 11) + Math.sign(falta) * 0.4;
+    if (Math.abs(objetivo - avance) > 0.4) seguir = true;
+    velocidad = lerp(velocidad, avance - antes, 0.35);
+    if (Math.abs(velocidad) > 0.05) seguir = true;
+    const enBarra = avance >= rec.total - 0.5;
+    const ultimo = rec.tramos[rec.tramos.length - 1];
 
-    if (avance <= 1e-3) {
+    const blando = (v, ancho) => limitar(v / ancho); // entra y sale suave de cada tramo
+    if (avance <= 0.4) {
       // Punto final de "Marek.": redondo, apoyado en la línea.
-      const p = apoyo(0);
+      const p = puntoEn(0, rec);
       gota.mover(p.x, p.y, 0, circulo(redondo(r)), colorAcento, 1 + tiembla);
-    } else if (avance < total - 1) {
-      // Saltando: de un apoyo al siguiente (o a la barra) por un arco. Se aplasta al caer y
-      // despegar, y en el aire se estira apenas con la punta hacia atrás.
-      const i = Math.floor(avance);
-      const u = avance - i;
-      const a = apoyo(i);
-      const aBarra = i + 1 >= saltos.length;
-      const b = aBarra ? pieBarra : apoyo(i + 1);
-      const altura = aBarra ? Math.min(40, 16 + Math.abs(b.x - a.x) * 0.08) : 26 + Math.abs(b.x - a.x) * 0.18;
-      const lugar = (v) => ({ x: lerp(a.x, b.x, v), y: lerp(a.y, b.y, v) - Math.sin(Math.PI * v) * altura });
-      const pt = lugar(u);
-      const sig = lugar(Math.min(1, u + 0.02));
-      const giro = (Math.atan2(sig.y - pt.y, sig.x - pt.x) * 180) / Math.PI - 90;
-      const rr = aBarra ? lerp(r, rRiel, suave(u)) : r;
-      const color = aBarra ? mezclar(colorAcento, colorRiel, suave(u)) : colorAcento;
-      const piso = Math.min(u, 1 - u);
-      if (piso < 0.12) {
-        const ap = 1 - piso / 0.12;
-        gota.mover(pt.x, pt.y + rr * 0.25 * ap, 0, circulo(redondo(rr)), color, 1 + 0.35 * ap);
-        gota.aplastar(1 - 0.28 * ap);
-      } else {
-        gota.mover(pt.x, pt.y, giro, formaGota(redondo(rr), redondo(rr * 1.5)), color);
-        gota.aplastar(1);
-      }
+      gota.aplastar(1);
+    } else if (avance < rec.enLetras) {
+      // Por adentro de las letras: un poco más clara que la letra para que se vea pasar.
+      const p = puntoEn(avance, rec);
+      const adentro = blando(avance, r * 3) * blando(rec.enLetras - avance, r * 3);
+      const rc = lerp(r, r * 0.9, adentro);
+      gota.dibujar(p.x, p.y, cuerpoLiquido(rec, p, rc), mezclar(colorAcento, "rgb(255,255,255)", 0.55 * adentro));
+    } else if (!enBarra && avance < ultimo.desde) {
+      // Saliendo hasta la barra: gota con la punta hacia atrás, cambia al color del riel.
+      const p = puntoEn(avance, rec);
+      const sig = puntoEn(avance + 2, rec);
+      const giro = (Math.atan2(sig.y - p.y, sig.x - p.x) * 180) / Math.PI - 90;
+      const u = suave(limitar((avance - rec.enLetras) / Math.max(1, ultimo.desde - rec.enLetras)));
+      const rr = lerp(r * 0.9, rRiel, u);
+      const estira = 1.5 + Math.min(Math.abs(velocidad), 12) * 0.08;
+      gota.mover(p.x, p.y, giro, formaGota(redondo(rr), redondo(rr * estira)), mezclar(colorAcento, colorRiel, u));
+      gota.aplastar(1);
       seguir = true;
     } else if (!enBarra) {
-      // Subiendo (o bajando) por la línea de la barra hasta el lugar de la bola.
-      const u = suave(avance - (total - 1));
-      const y = lerp(pieBarra.y, riel.y, u);
-      const giro = riel.y < pieBarra.y ? 180 : 0;
-      gota.mover(riel.x, y, giro, formaGota(redondo(rRiel), redondo(rRiel * 2.05)), colorRiel);
+      // Por la línea de la barra hasta el lugar de la bola.
+      const p = puntoEn(avance, rec);
+      const giro = riel.y < ultimo.a.y ? 180 : 0;
+      gota.mover(riel.x, p.y, giro, formaGota(redondo(rRiel), redondo(rRiel * 2.05)), colorRiel);
       gota.aplastar(1);
       seguir = true;
     } else {
       // En la barra: la gota es la bola. Panza redonda y punta larga hacia arriba; se estira
       // con la velocidad y tiembla al frenar o al soltar una gotita.
+      avance = Math.min(avance, rec.total);
       const e = riel.estiramiento ?? 0;
       gota.mover(riel.x, riel.y, 0, formaGota(redondo(rRiel / Math.sqrt(1 + e * 0.5)), redondo(rRiel * (2.05 + e * 2.4))), colorRiel, 1 + tiembla);
       gota.aplastar(1);
@@ -369,13 +538,10 @@ function iniciar() {
     // Los que ya quedaron arriba (por un salto con un link o la bola) se llenan directo.
     for (const t of titulos) {
       if (llenos.has(t)) continue;
-      const caja = t.getBoundingClientRect();
-      if (caja.bottom < 0 || (primeraVez && caja.top < alto * 0.55)) {
-        const tam = parseFloat(getComputedStyle(t).fontSize);
-        llenar(t, { x: caja.left + tam * 0.32 + scrollX, y: caja.top + tam * 0.28 + scrollY }, false);
-      } else if (caja.top < alto * 0.55 && enBarra) {
-        lanzar(t, riel);
-      }
+      const c = cajasTitulo.get(t);
+      const arriba = c.top - s;
+      if (c.bottom - s < 0 || (primeraVez && arriba < alto * 0.55)) llenar(t, blanco(t), false);
+      else if (arriba < alto * 0.55 && enBarra) lanzar(t, riel);
     }
     primeraVez = false;
 
