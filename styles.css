@@ -1030,6 +1030,9 @@ html.lenis, html.lenis body { height: auto; }
 .canal-boca-adentro { fill: color-mix(in srgb, var(--ink) 52%, var(--paper)); }
 /* Los títulos de proyecto esperan en contorno hasta que la gota cae y los llena de color desde
    el punto del impacto; después el color se asienta en tinta. */
+/* Más aire entre el título y la captura: ahí va la canaleta que sale del título, y con
+   este espacio puede tener pendiente de verdad. */
+.gota-activa .caso-head { margin-bottom: clamp(96px, 11vw, 160px); }
 .gota-activa .caso-titulo {
   color: transparent;
   -webkit-text-stroke: 1px color-mix(in srgb, var(--ink) 38%, transparent);
