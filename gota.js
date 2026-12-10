@@ -596,8 +596,18 @@ function iniciar() {
       s <= finLetras ? (s / finLetras) * rec.enLetras : lerp(rec.enLetras, rec.total, limitar((s - finLetras) / 90));
     if (primeraVez) avance = objetivo;
     const antes = avance;
+    // Si "Marek" ya salió de la pantalla (se bajó rápido), no tiene sentido que siga por las
+    // letras donde nadie la ve: saltea lo que falta y va directo a la barra.
+    if (objetivo > avance && avance < rec.enLetras && letras.base - s < 70) avance = rec.enLetras;
+    // Lo mismo con la salida hacia la barra si pasa por arriba de la pantalla: entra por la barra.
+    const ultimoTramo = rec.tramos[rec.tramos.length - 1];
+    if (objetivo > avance && avance >= rec.enLetras && puntoEn(avance, rec).y < -r * 3) {
+      avance = Math.max(avance, ultimoTramo.desde + Math.max(0, -ultimoTramo.a.y - r * 3));
+    }
     const falta = objetivo - avance;
-    avance += Math.abs(falta) < 0.4 ? falta : limitar(falta * 0.12, -11, 11) + Math.sign(falta) * 0.4;
+    // Cuanto más atrasada, más rápido: nunca tarda más de ~20 cuadros en alcanzar al scroll.
+    const tope = Math.max(11, Math.abs(falta) / 20);
+    avance += Math.abs(falta) < 0.4 ? falta : limitar(falta * (Math.abs(falta) > 60 ? 0.2 : 0.12), -tope, tope) + Math.sign(falta) * 0.4;
     if (Math.abs(objetivo - avance) > 0.4) seguir = true;
     velocidad = lerp(velocidad, avance - antes, 0.35);
     if (Math.abs(velocidad) > 0.05) seguir = true;
