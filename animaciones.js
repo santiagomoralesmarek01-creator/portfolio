@@ -1,4 +1,4 @@
-// Animaciones de entrada con GSAP ScrollTrigger: títulos que aparecen palabra por palabra
+// Animaciones de entrada con GSAP ScrollTrigger: el nombre y "Sobre mí" aparecen palabra por palabra
 // detrás de una máscara, vistas de proyectos y tarjetas de la Vitrina en cascada, y un
 // parallax leve del celular. Con "reducir movimiento" no se carga nada y todo queda quieto.
 // Los clips al pasar el mouse (main.js) no se tocan.
@@ -41,7 +41,9 @@ function partir(el) {
 function portada() {
   const hero = document.querySelector(".hero");
   if (!hero) return;
-  const palabras = partir(hero.querySelector(".hero-name"));
+  // Con entrada, el nombre ya está quieto cuando la esfera llega a la "k" (gota.js): no se anima.
+  const conEntrada = raiz.classList.contains("con-intro");
+  const palabras = conEntrada ? [] : partir(hero.querySelector(".hero-name"));
   const tl = gsap.timeline({ paused: true, defaults: { ease: SALE } });
   tl.from(".hero .eyebrow span", { y: 14, opacity: 0, duration: 0.8, stagger: 0.06 })
     .from(palabras, { yPercent: 110, duration: 1.2, stagger: 0.08 }, 0.05)
@@ -71,11 +73,10 @@ function proyectos() {
   document.querySelectorAll(".caso").forEach((caso) => {
     const head = caso.querySelector(".caso-head");
     if (head) {
-      const palabras = partir(head.querySelector(".caso-titulo"));
+      // El título no se anima acá: lo llena de color la gota al caer (gota.js).
       alEntrar(head, (tl) =>
         tl
           .from(head.querySelectorAll(".caso-meta span"), { y: 12, opacity: 0, duration: 0.7, stagger: 0.05 })
-          .from(palabras, { yPercent: 110, duration: 1.1, stagger: 0.07 }, 0.05)
           .from(head.querySelector(".caso-bajada"), { y: 20, opacity: 0, duration: 0.9 }, 0.3)
       );
     }

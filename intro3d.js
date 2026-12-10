@@ -1,7 +1,10 @@
 // Entrada en 3D: una esfera mate cae sobre la línea de "MrK", pica con su sombra y anillos en el
 // piso, y queda como el punto. Después la página se abre en círculo desde la esfera, que
-// viaja hasta su lugar en el riel del recorrido. main.js la arranca; devuelve false si no hay WebGL.
+// viaja hasta la "k" de Marek y queda colgando: es la gota que recorre los proyectos (gota.js). main.js la arranca; devuelve false si no hay WebGL.
 import * as T from "./vendor/three.min.js";
+import { pieDeLetra, radioGota } from "./gota.js";
+
+const marek = document.querySelector(".hero-name em");
 
 const raiz = document.documentElement;
 const suave = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2); // ease in-out cúbica
@@ -79,7 +82,7 @@ export function correr(intro, { alSalir, alAbrir, alTerminar }) {
   const reposo = enPlano(px, py, planoFrente);
   const piso = reposo.y - r;
 
-  const color = new T.Color(getComputedStyle(raiz).getPropertyValue("--hi").trim() || "#c8401f");
+  const color = new T.Color(getComputedStyle(raiz).getPropertyValue("--hi").trim() || "#1f55d6");
   const material = new T.MeshPhysicalMaterial({
     color,
     // Mate, como el resto de la página: luz suave y sin reflejos de vidrio.
@@ -129,11 +132,12 @@ export function correr(intro, { alSalir, alAbrir, alTerminar }) {
   let tQuieta = 0;
   const vMax = Math.sqrt(2 * g * (alto0 - r));
 
-  // Salida: hacia el riel del recorrido (o la esquina de arriba si no está).
-  const nav = document.querySelector(".recorrido");
-  const riel = nav?.getBoundingClientRect();
-  const destino = riel
-    ? { x: riel.left, y: riel.top + (nav.estadoBola?.y ?? 0), r: innerWidth >= 1360 ? 10 : innerWidth >= 720 ? 8 : 5 }
+  // Salida: hacia la "k" de Marek (o la esquina de arriba si no está).
+  // Va a la "k" de Marek: ahí queda colgando como la gota que recorre los proyectos (gota.js).
+  const pie = marek ? pieDeLetra(marek) : null;
+  const rg = radioGota();
+  const destino = pie
+    ? { x: pie.x - scrollX, y: pie.y - scrollY + rg * 0.4, r: rg * 0.75 }
     : { x: W - 24, y: 24, r: 6 };
   const radioHueco = Math.hypot(Math.max(px, W - px), Math.max(py, H - py)) + 60;
   const ESPERA = 280; // ms quieta antes de abrir
@@ -203,7 +207,7 @@ export function correr(intro, { alSalir, alAbrir, alTerminar }) {
         alAbrir();
       }
     } else {
-      // Viaje al riel por un arco, achicándose, mientras se abre la página.
+      // Viaje a la "k" de Marek por un arco, achicándose, mientras se abre la página.
       const p = limitar((ahora - tSalida) / SALIDA);
       const e = suave(p);
       const cx = (px + destino.x) / 2 + (destino.x - px) * 0.1;

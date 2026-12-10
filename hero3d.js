@@ -1,8 +1,8 @@
 // Portada 3D: una red de nodos, como una red neuronal hecha con la bola del recorrido.
-// Hay un nodo por proyecto (con su color), uno central con el acento de la página y el
-// resto en tinta suave, unidos por líneas finas por las que viajan pulsos. Los nodos se
-// acercan al mouse y la red gira hacia él con interpolación suave; al bajar, la red se
-// contrae en una sola bola, la que sigue en el riel.
+// Los nodos llevan los colores de los proyectos y del acento, flotan con un movimiento
+// orgánico y cada tanto uno se "dispara": se enciende y manda pulsos de su color a sus
+// vecinos, que a veces se disparan también (en cadena, como neuronas). Pasar el mouse cerca
+// los despierta; la red gira hacia el mouse con interpolación suave y, al bajar, se contrae.
 // Mate y con la misma luz que la entrada y el riel. Se pausa fuera de pantalla, usa pixel
 // ratio ≤ 2 y con "reducir movimiento" queda quieta. En el celular y en pantallas táctiles no
 // se carga three.js: se muestra una imagen fija de la misma red (img/red-clara.webp y red-oscura.webp).
@@ -17,7 +17,7 @@ const conMouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
 const PROYECTOS = ["--carta", "--amano", "--miti", "--colchon", "--vitrina"];
 const N = celular ? 26 : 48; // nodos en total
 const VECINOS = 3; // líneas por nodo, hacia sus más cercanos
-const PULSOS = celular ? 5 : 10;
+const PULSOS = celular ? 24 : 48; // pulsos que pueden viajar a la vez
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const limitar = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -132,6 +132,9 @@ async function iniciar() {
   const tam = base.map((_, i) => (i === 0 ? 0.26 : i <= PROYECTOS.length ? 0.15 : 0.055 + azar() * 0.05));
   const fase = base.map(() => azar() * Math.PI * 2);
   const actual = base.map((v) => v.clone()); // posición dibujada (con mouse y scroll)
+  const fuego = base.map(() => 0); // 1 cuando el nodo se dispara; se apaga solo
+  // Frecuencias propias de cada nodo: el movimiento no se repite ni va al unísono.
+  const ondas = base.map(() => [0.35 + azar() * 0.5, 0.3 + azar() * 0.5, 0.25 + azar() * 0.45]);
 
   // Líneas hacia los vecinos más cercanos, sin repetir.
   const pares = [];
@@ -152,6 +155,11 @@ async function iniciar() {
   });
   // El centro se une a los nodos de proyecto: la red sale de la bola.
   for (let p = 1; p <= PROYECTOS.length; p++) pares.push([0, p]);
+  const vecinos = base.map(() => []);
+  pares.forEach(([a, b]) => {
+    vecinos[a].push(b);
+    vecinos[b].push(a);
+  });
 
   // Nodos: una sola malla instanciada, mate.
   const nodos = new T.InstancedMesh(
@@ -162,35 +170,58 @@ async function iniciar() {
   red.add(nodos);
   const molde = new T.Object3D();
 
+  // Líneas con el color de cada punta: se encienden cuando sus nodos se disparan.
   const posLineas = new Float32Array(pares.length * 6);
+  const colLineas = new Float32Array(pares.length * 6);
   const lineas = new T.LineSegments(
-    new T.BufferGeometry().setAttribute("position", new T.BufferAttribute(posLineas, 3)),
-    new T.LineBasicMaterial({ transparent: true, opacity: 0.32, depthWrite: false })
+    new T.BufferGeometry()
+      .setAttribute("position", new T.BufferAttribute(posLineas, 3))
+      .setAttribute("color", new T.BufferAttribute(colLineas, 3)),
+    new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false })
   );
   red.add(lineas);
 
-  // Pulsos: puntitos que viajan por las líneas, como señales.
-  const posPulsos = new Float32Array(PULSOS * 3);
+  // Pulsos: puntos de color que viajan por las líneas cuando un nodo se dispara.
+  const posPulsos = new Float32Array(PULSOS * 3).fill(999);
+  const colPulsos = new Float32Array(PULSOS * 3);
   const pulsos = new T.Points(
-    new T.BufferGeometry().setAttribute("position", new T.BufferAttribute(posPulsos, 3)),
-    new T.PointsMaterial({ size: celular ? 0.09 : 0.08, map: circulo(T), alphaTest: 0.1, transparent: true, depthWrite: false })
+    new T.BufferGeometry()
+      .setAttribute("position", new T.BufferAttribute(posPulsos, 3))
+      .setAttribute("color", new T.BufferAttribute(colPulsos, 3)),
+    new T.PointsMaterial({ size: celular ? 0.16 : 0.14, map: circulo(T), vertexColors: true, alphaTest: 0.1, transparent: true, depthWrite: false })
   );
   red.add(pulsos);
-  const viajes = Array.from({ length: PULSOS }, () => ({ par: Math.floor(azar() * pares.length), t: azar(), vel: 0.25 + azar() * 0.35 }));
+  const viajes = Array.from({ length: PULSOS }, () => ({ activo: false, de: 0, a: 0, t: 0, vel: 1, nivel: 0 }));
 
-  // Colores desde las variables de la página (cambian con el tema).
+  // Disparar un nodo: se enciende y manda un pulso a cada vecino.
+  function disparar(i, nivel = 0) {
+    fuego[i] = 1;
+    for (const j of vecinos[i]) {
+      const v = viajes.find((x) => !x.activo);
+      if (!v) break;
+      Object.assign(v, { activo: true, de: i, a: j, t: 0, vel: 1.1 + azar() * 0.9, nivel });
+    }
+  }
+
+  // Colores desde las variables de la página (cambian con el tema), un poco más saturados:
+  // el centro con el acento, un nodo por proyecto y el resto repartido entre todos esos
+  // colores, con algunos en tinta para que respire.
+  const PALETA = ["--hi", ...PROYECTOS];
+  const colorBase = base.map(() => new T.Color());
+  const blanco = new T.Color(0xffffff);
   const color = new T.Color();
+  const hsl = {};
   function pintarColores() {
     const css = getComputedStyle(raiz);
     const leer = (v) => css.getPropertyValue(v).trim();
     for (let i = 0; i < N; i++) {
-      const v = i === 0 ? "--hi" : i <= PROYECTOS.length ? PROYECTOS[i - 1] : "--ink-soft";
-      color.setStyle(leer(v) || "#777");
-      nodos.setColorAt(i, color);
+      const v = i === 0 ? "--hi" : i <= PROYECTOS.length ? PROYECTOS[i - 1] : i % 4 === 0 ? "--ink-soft" : PALETA[(i * 7) % PALETA.length];
+      colorBase[i].setStyle(leer(v) || "#777");
+      if (v !== "--ink-soft") {
+        colorBase[i].getHSL(hsl);
+        colorBase[i].setHSL(hsl.h, Math.min(1, hsl.s * 1.2 + 0.08), limitar(hsl.l * 1.2, 0.38, 0.66));
+      }
     }
-    nodos.instanceColor.needsUpdate = true;
-    lineas.material.color.setStyle(leer("--ink-soft") || "#777");
-    pulsos.material.color.setStyle(leer("--hi") || "#c8401f");
   }
   pintarColores();
   new MutationObserver(pintarColores).observe(raiz, { attributes: true, attributeFilter: ["data-tema"] });
@@ -203,7 +234,7 @@ async function iniciar() {
   let escala = 1;
   // Radio de la red en sus unidades, contando el tamaño de los nodos, la respiración y que los
   // nodos más cercanos a la cámara se ven más grandes por la perspectiva.
-  const RADIO_RED = 3.2;
+  const RADIO_RED = 3.5;
   function medir() {
     ancho = hero.clientWidth;
     alto = hero.clientHeight;
@@ -253,6 +284,13 @@ async function iniciar() {
   let giroX = 0;
   let giroY = 0;
   let contraccion = 0;
+  let reloj = 0.3; // cuánto falta para el próximo disparo espontáneo
+  // Color del fondo (para que las líneas apagadas se mezclen con el papel).
+  const fondo = new T.Color();
+  const leerFondo = () => fondo.setStyle(getComputedStyle(raiz).getPropertyValue("--paper").trim() || "#f4f0e8");
+  leerFondo();
+  new MutationObserver(leerFondo).observe(raiz, { attributes: true, attributeFilter: ["data-tema"] });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", leerFondo);
 
   function cuadro(ahora) {
     corriendo = false;
@@ -288,14 +326,28 @@ async function iniciar() {
       }
     }
 
+    // Disparos: uno cada tanto por su cuenta, y los nodos cerca del mouse se despiertan.
+    if (!quieto) {
+      reloj -= dt;
+      if (reloj <= 0) {
+        disparar(Math.floor(azar() * N));
+        reloj = 0.45 + azar() * 0.8;
+      }
+    }
+
+    // Toda la red respira (se agranda y achica apenas) y cada nodo flota con su propio ritmo.
+    const respira = quieto ? 1 : 1 + Math.sin(t * 0.8) * 0.035;
     for (let i = 0; i < N; i++) {
-      // Respiración: cada nodo flota un poco alrededor de su lugar.
       const b = base[i];
+      const [f1, f2, f3] = ondas[i];
+      const amp = i === 0 ? 0.05 : 0.2;
       tmp.set(
-        b.x + Math.sin(t * 0.6 + fase[i]) * 0.06,
-        b.y + Math.cos(t * 0.5 + fase[i]) * 0.06,
-        b.z + Math.sin(t * 0.4 + fase[i] * 1.3) * 0.06
+        b.x * respira + (Math.sin(t * f1 + fase[i]) + Math.sin(t * f2 * 1.7 + fase[i] * 2) * 0.4) * amp,
+        b.y * respira + (Math.cos(t * f2 + fase[i]) + Math.sin(t * f3 * 1.3 + fase[i]) * 0.4) * amp,
+        b.z * respira + Math.sin(t * f3 + fase[i] * 1.3) * amp
       );
+      if (!quieto && atraer && i !== 0 && fuego[i] < 0.1 && tmp.distanceTo(puntoMouse) < 0.7 && azar() < 0.05) disparar(i);
+      fuego[i] *= Math.exp(-dt * 2.6);
       // Los nodos cerca del mouse se le acercan.
       if (atraer && i !== 0) {
         const d = tmp.distanceTo(puntoMouse);
@@ -306,34 +358,55 @@ async function iniciar() {
       tmp.multiplyScalar(1 - c);
       actual[i].lerp(tmp, quieto ? 1 : 0.12);
 
-      const s = i === 0 ? tam[0] * (1 + c * 1.4) : tam[i] * (1 - c * 0.9);
+      const s = (i === 0 ? tam[0] * (1 + c * 1.4) : tam[i] * (1 - c * 0.9)) * (1 + 0.7 * fuego[i]);
+      // Al dispararse el nodo se aclara un momento.
+      color.copy(colorBase[i]).lerp(blanco, 0.45 * fuego[i]);
+      nodos.setColorAt(i, color);
       molde.position.copy(actual[i]);
       molde.scale.setScalar(Math.max(0.0001, s));
       molde.updateMatrix();
       nodos.setMatrixAt(i, molde.matrix);
     }
     nodos.instanceMatrix.needsUpdate = true;
+    nodos.instanceColor.needsUpdate = true;
 
+    // Líneas: color de cada punta, más intenso si alguna está encendida.
     pares.forEach(([a, b], k) => {
       const pa = actual[a];
       const pb = actual[b];
       posLineas.set([pa.x, pa.y, pa.z, pb.x, pb.y, pb.z], k * 6);
+      const ca = colorBase[a];
+      const cb = colorBase[b];
+      const luzA = 0.35 + 0.65 * fuego[a];
+      const luzB = 0.35 + 0.65 * fuego[b];
+      colLineas.set([ca.r * luzA + (1 - luzA) * fondo.r, ca.g * luzA + (1 - luzA) * fondo.g, ca.b * luzA + (1 - luzA) * fondo.b,
+        cb.r * luzB + (1 - luzB) * fondo.r, cb.g * luzB + (1 - luzB) * fondo.g, cb.b * luzB + (1 - luzB) * fondo.b], k * 6);
     });
     lineas.geometry.attributes.position.needsUpdate = true;
-    lineas.material.opacity = 0.32 * (1 - c);
+    lineas.geometry.attributes.color.needsUpdate = true;
+    lineas.material.opacity = 0.75 * (1 - c);
 
+    // Pulsos: viajan de un nodo a su vecino; al llegar, a veces lo disparan (en cadena).
     viajes.forEach((v, k) => {
-      if (!quieto) v.t += dt * v.vel;
-      if (v.t > 1) {
-        v.t = 0;
-        v.par = Math.floor(azar() * pares.length);
+      if (!v.activo) {
+        posPulsos[k * 3 + 2] = 999;
+        return;
       }
-      const [a, b] = pares[v.par];
-      tmp.copy(actual[a]).lerp(actual[b], v.t);
+      if (!quieto) v.t += dt * v.vel;
+      if (v.t >= 1) {
+        v.activo = false;
+        if (v.nivel < 3 && azar() < 0.4) disparar(v.a, v.nivel + 1);
+        posPulsos[k * 3 + 2] = 999;
+        return;
+      }
+      tmp.copy(actual[v.de]).lerp(actual[v.a], v.t);
       posPulsos.set([tmp.x, tmp.y, tmp.z], k * 3);
+      color.copy(colorBase[v.de]).lerp(colorBase[v.a], v.t);
+      colPulsos.set([color.r, color.g, color.b], k * 3);
     });
     pulsos.geometry.attributes.position.needsUpdate = true;
-    pulsos.material.opacity = 0.9 * (1 - c);
+    pulsos.geometry.attributes.color.needsUpdate = true;
+    pulsos.material.opacity = 1 - c;
 
     renderer.render(escena, camara);
     // Con "reducir movimiento" sólo se dibuja cuando algo cambia (scroll o tamaño).
