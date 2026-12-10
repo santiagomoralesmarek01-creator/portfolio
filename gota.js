@@ -99,7 +99,16 @@ export function letrasDeMarek(r) {
   }
   const punto = { x: finTinta + tam * 0.05 + r, y: base - r };
   const xAlto = lienzoMedir.measureText("x").actualBoundingBoxAscent || tam * 0.45;
-  return { punto, tam, base, camino: caminoPorLetras(letras, fuente, { iniTinta, arriba, base, punto, tam, xAlto, r }) };
+  return {
+    punto,
+    tam,
+    base,
+    arriba,
+    iniTinta,
+    fuente,
+    letras,
+    camino: caminoPorLetras(letras, fuente, { iniTinta, arriba, base, punto, tam, xAlto, r }),
+  };
 }
 
 // Dibuja "Marek" en un lienzo chico, cada letra en su lugar, y recorre las columnas de la
@@ -244,11 +253,67 @@ function capa(clase, lado = 90) {
   };
 }
 
+// Capa líquida sobre "Marek": una copia de la palabra (sólo la parte cerca de la gota) y la
+// gota, juntas bajo un filtro que las funde (desenfoque + umbral). Así la letra se hincha donde
+// pasa la gota y entre letra y letra se estira un hilo que se corta, como si todo fuera líquido.
+// Va en el documento (se mueve sola con el scroll) y es chica: sólo el tamaño de la palabra.
+function capaLiquida() {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("class", "gota-marek");
+  svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML =
+    '<defs><filter id="gota-goo" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">' +
+    '<feGaussianBlur stdDeviation="3" /><feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" />' +
+    '</filter><clipPath id="gota-zona" clipPathUnits="userSpaceOnUse"><circle r="0" /></clipPath></defs>' +
+    '<g filter="url(#gota-goo)"><text clip-path="url(#gota-zona)"></text><path d="" /></g>';
+  document.body.append(svg);
+  const blur = svg.querySelector("feGaussianBlur");
+  const zona = svg.querySelector("circle");
+  const g = svg.querySelector("g");
+  const texto = svg.querySelector("text");
+  const path = svg.querySelector("path");
+  let caja = { left: 0, top: 0 };
+  return {
+    get caja() {
+      return caja;
+    },
+    medir(l, r) {
+      const m = Math.ceil(r * 7);
+      caja = { left: Math.floor(l.iniTinta - m), top: Math.floor(l.arriba - m) };
+      const ancho = Math.ceil(l.punto.x + m - caja.left);
+      const alto = Math.ceil(l.tam * 1.3 + m * 2);
+      svg.setAttribute("width", ancho);
+      svg.setAttribute("height", alto);
+      svg.setAttribute("viewBox", `0 0 ${ancho} ${alto}`);
+      svg.style.left = `${caja.left}px`;
+      svg.style.top = `${caja.top}px`;
+      texto.setAttribute("style", `font: ${l.fuente}; letter-spacing: 0`);
+      texto.setAttribute("x", l.letras.map((c) => (c.izq - caja.left).toFixed(2)).join(" "));
+      texto.setAttribute("y", (l.base - caja.top).toFixed(2));
+      texto.textContent = l.letras.map((c) => c.letra).join("");
+      blur.setAttribute("stdDeviation", limitar(l.tam * 0.022, 1.3, 3.6).toFixed(2));
+    },
+    // (x, y) y la forma, en coordenadas de la capa; "alcance": radio de letra que se funde.
+    dibujar(x, y, forma, alcance, color) {
+      zona.setAttribute("cx", x.toFixed(1));
+      zona.setAttribute("cy", y.toFixed(1));
+      zona.setAttribute("r", alcance.toFixed(1));
+      path.setAttribute("d", forma);
+      g.setAttribute("fill", color);
+      svg.style.visibility = "visible";
+    },
+    esconder() {
+      svg.style.visibility = "hidden";
+    },
+  };
+}
+
 function iniciar() {
   if (!marek || !titulos.length || !nav) return;
   raiz.classList.add("gota-activa");
 
   const gota = capa("gota-principal", 160);
+  const liquida = capaLiquida();
 
   // Colores: el acento, el de la bola del riel (cambia por sección) y el de cada proyecto.
   const muestra = document.createElement("span");
@@ -283,6 +348,7 @@ function iniciar() {
     r = radioGota();
     rRiel = innerWidth >= 1360 ? 10 : innerWidth >= 720 ? 8 : 7;
     letras = letrasDeMarek(r);
+    if (letras) liquida.medir(letras, r);
     const cn = nav.getBoundingClientRect();
     caja = { left: cn.left, top: cn.top };
     if (letras) {
@@ -451,18 +517,61 @@ function iniciar() {
   }
 
   // La gota dentro de las letras: cabeza redonda y una cola de gotas más chicas que la sigue
-  // por el mismo trazo (más larga cuanto más rápido va), todo en una sola forma.
-  function cuerpoLiquido(rec, cabeza, rc) {
-    const sep = rc * 0.75 + Math.min(Math.abs(velocidad), 14) * 0.5;
-    let d = circulo(redondo(rc));
-    for (let k = 1; k <= 6; k++) {
-      const p = puntoEn(avance - k * sep, rec);
-      const ox = redondo(p.x - cabeza.x);
-      const oy = redondo(p.y - cabeza.y);
-      const rk = redondo(rc * (1 - k * 0.13));
-      d += ` M${ox - rk} ${oy} A ${rk} ${rk} 0 1 0 ${ox + rk} ${oy} A ${rk} ${rk} 0 1 0 ${ox - rk} ${oy} Z`;
+  // por el mismo trazo (más larga cuanto más rápido va). Con el filtro se funden en un hilo.
+  // Salpicaduras: mientras avanza por las letras suelta gotitas que saltan, caen y se achican
+  // (en la capa líquida, así se despegan con un hilo). Coordenadas del documento.
+  const gotitas = [];
+  let recorridoDesdeGotita = 0;
+  function salpicarAlPasar(p, ahora, cuanto, rc) {
+    recorridoDesdeGotita += cuanto;
+    const cada = rc * 2.6;
+    while (recorridoDesdeGotita > cada && gotitas.length < 18) {
+      recorridoDesdeGotita -= cada;
+      const ang = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
+      const v = rc * (0.2 + Math.random() * 0.16);
+      gotitas.push({
+        x: p.x + scrollX,
+        y: p.y + scrollY,
+        vx: Math.cos(ang) * v - Math.sign(velocidad) * rc * 0.05,
+        vy: Math.sin(ang) * v,
+        tam: rc * (0.5 + Math.random() * 0.3),
+        caida: rc * 0.014,
+        nace: ahora,
+        vida: 420 + Math.random() * 260,
+      });
+    }
+  }
+  function gotitasEn(origen, ahora) {
+    let d = "";
+    for (let k = gotitas.length - 1; k >= 0; k--) {
+      const g = gotitas[k];
+      const t = (ahora - g.nace) / g.vida;
+      if (t >= 1) {
+        gotitas.splice(k, 1);
+        continue;
+      }
+      const f = (ahora - g.nace) / 16.7; // en cuadros
+      const x = redondo(g.x + g.vx * f - scrollX - origen.x);
+      const y = redondo(g.y + g.vy * f + g.caida * f * f - scrollY - origen.y);
+      const rk = redondo(g.tam * (1 - t * t));
+      if (rk > 0.3) d += ` M${x - rk} ${y} A ${rk} ${rk} 0 1 0 ${x + rk} ${y} A ${rk} ${rk} 0 1 0 ${x - rk} ${y} Z`;
     }
     return d;
+  }
+
+  function cuerpoLiquido(rec, origen, rc) {
+    const sep = rc * 0.75 + Math.min(Math.abs(velocidad), 14) * 0.5;
+    let d = "";
+    let lejos = 0;
+    for (let k = 0; k <= 6; k++) {
+      const p = puntoEn(avance - k * sep, rec);
+      const ox = redondo(p.x - origen.x);
+      const oy = redondo(p.y - origen.y);
+      const rk = redondo(rc * (1 - k * 0.12));
+      d += ` M${ox - rk} ${oy} A ${rk} ${rk} 0 1 0 ${ox + rk} ${oy} A ${rk} ${rk} 0 1 0 ${ox - rk} ${oy} Z`;
+      lejos = k * sep;
+    }
+    return { d, lejos };
   }
 
   let pedido = false;
@@ -501,19 +610,28 @@ function iniciar() {
       const p = puntoEn(0, rec);
       gota.mover(p.x, p.y, 0, circulo(redondo(r)), colorAcento, 1 + tiembla);
       gota.aplastar(1);
-    } else if (avance < rec.enLetras) {
-      // Por adentro de las letras: un poco más clara que la letra para que se vea pasar.
+      liquida.esconder();
+    } else if (avance < rec.enLetras + r * 4) {
+      // Por adentro de las letras: la gota y la letra son el mismo líquido. Donde pasa, el trazo
+      // se hincha; al cruzar de una letra a otra se estira un hilo que después se corta.
       const p = puntoEn(avance, rec);
-      const adentro = blando(avance, r * 3) * blando(rec.enLetras - avance, r * 3);
-      const rc = lerp(r, r * 0.9, adentro);
-      gota.dibujar(p.x, p.y, cuerpoLiquido(rec, p, rc), mezclar(colorAcento, "rgb(255,255,255)", 0.55 * adentro));
+      const origen = { x: liquida.caja.left - scrollX, y: liquida.caja.top - scrollY };
+      // Del tamaño del trazo: en letras chicas (celular) una gota grande borraría la palabra.
+      const rc = lerp(r, limitar(letras.tam * 0.055, 3, r * 0.85), blando(avance, r * 3));
+      const { d, lejos } = cuerpoLiquido(rec, origen, rc);
+      salpicarAlPasar(p, ahora, Math.abs(avance - antes), rc);
+      liquida.dibujar(p.x - origen.x, p.y - origen.y, d + gotitasEn(origen, ahora), r * 3.2 + lejos, colorAcento);
+      if (gotitas.length) seguir = true;
+      gota.esconder();
+      seguir = true;
     } else if (!enBarra && avance < ultimo.desde) {
       // Saliendo hasta la barra: gota con la punta hacia atrás, cambia al color del riel.
       const p = puntoEn(avance, rec);
       const sig = puntoEn(avance + 2, rec);
       const giro = (Math.atan2(sig.y - p.y, sig.x - p.x) * 180) / Math.PI - 90;
+      liquida.esconder();
       const u = suave(limitar((avance - rec.enLetras) / Math.max(1, ultimo.desde - rec.enLetras)));
-      const rr = lerp(r * 0.9, rRiel, u);
+      const rr = lerp(r * 0.85, rRiel, u);
       const estira = 1.5 + Math.min(Math.abs(velocidad), 12) * 0.08;
       gota.mover(p.x, p.y, giro, formaGota(redondo(rr), redondo(rr * estira)), mezclar(colorAcento, colorRiel, u));
       gota.aplastar(1);
@@ -521,6 +639,7 @@ function iniciar() {
     } else if (!enBarra) {
       // Por la línea de la barra hasta el lugar de la bola.
       const p = puntoEn(avance, rec);
+      liquida.esconder();
       const giro = riel.y < ultimo.a.y ? 180 : 0;
       gota.mover(riel.x, p.y, giro, formaGota(redondo(rRiel), redondo(rRiel * 2.05)), colorRiel);
       gota.aplastar(1);
@@ -529,6 +648,7 @@ function iniciar() {
       // En la barra: la gota es la bola. Panza redonda y punta larga hacia arriba; se estira
       // con la velocidad y tiembla al frenar o al soltar una gotita.
       avance = Math.min(avance, rec.total);
+      liquida.esconder();
       const e = riel.estiramiento ?? 0;
       gota.mover(riel.x, riel.y, 0, formaGota(redondo(rRiel / Math.sqrt(1 + e * 0.5)), redondo(rRiel * (2.05 + e * 2.4))), colorRiel, 1 + tiembla);
       gota.aplastar(1);

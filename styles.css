@@ -998,6 +998,7 @@ html.lenis, html.lenis body { height: auto; }
   will-change: transform;
 }
 /* Las salpicaduras quedan en la página, donde cayó la gota. */
+.gota-marek { position: absolute; z-index: 5; pointer-events: none; overflow: hidden; visibility: hidden; }
 .gota-salpicadura { position: absolute; top: 0; left: 0; z-index: 5; pointer-events: none; overflow: visible; }
 /* La bola del riel la dibuja la gota: la de siempre queda invisible pero se sigue pudiendo
    arrastrar (y se ve el foco con el teclado). */
@@ -1016,4 +1017,4 @@ html.lenis, html.lenis body { height: auto; }
   -webkit-text-stroke-color: transparent;
   transition: color 1.6s ease .7s, -webkit-text-stroke-color .4s ease;
 }
-@media print { .gota-sola, .gota-salpicadura { display: none; } }
+@media print { .gota-sola, .gota-salpicadura, .gota-marek { display: none; } }
