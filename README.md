@@ -19,12 +19,11 @@ más la colección **Vitrina** con 20 ejemplos de diseño (cartas, landings y ap
   picar en cada proyecto y toma su color). Se carga cuando la página ya terminó; si no hay WebGL queda la bola plana.
   `vendor/three.min.js` es three.js recortado a lo que se usa (r186, ~135 KB comprimido): para regenerarlo, armá con
   esbuild un archivo que reexporte esas clases desde `three` (`--bundle --minify --format=esm`).
-- `gota.js` — la gota: la esfera de la entrada queda colgando de la "k" de Marek y baja por canaletas de media
-  caña inclinadas, como una bajada de bolitas: gotea en una canaleta bajo la letra, rueda hacia el margen más
-  cercano, cae libre por el margen y, en el hueco grande antes de cada proyecto, rueda por dos canaletas en zigzag
-  hasta caer sobre el título, que se llena de color. La cara de adelante de las canaletas va en una capa por delante
-  de la gota (se ve rodar adentro). Sólo usan huecos libres y márgenes, medidos sin las animaciones. En pantallas
-  angostas y con "reducir movimiento" no se usa.
+- `gota.js` — la gota: la esfera de la entrada queda colgando de la "k" de Marek; al empezar a bajar se suelta y
+  vuela hasta el riel, donde pasa a ser la bola del recorrido (líquida: se estira con la velocidad y tiembla al
+  frenar; se sigue arrastrando). Cuando el título de un proyecto llega a la mitad de la pantalla, la gota del riel
+  le tira una gotita que salpica y lo llena de color. Cada gota va en su propia capa chiquita (fluida). Con
+  "reducir movimiento" no se usa y vuelve la bola de siempre (`bola3d.js`).
 - `scroll.js` — scroll suave con Lenis sincronizado con GSAP ScrollTrigger, sólo con rueda o trackpad. Expone
   `window.portfolioScroll.irA()`, que usan la bola arrastrable y los links internos.
 - `animaciones.js` — títulos palabra por palabra con máscara, vistas de proyectos y tarjetas de la Vitrina en
