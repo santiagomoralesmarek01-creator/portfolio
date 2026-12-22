@@ -1,14 +1,14 @@
 # Portfolio — Santiago Morales Marek
 
 Sitio estático (HTML + CSS + JS, sin build ni backend) con mis proyectos web,
-presentados como casos de estudio: A Mano, Miti-Miti, Pedidos Interactivos y Abajo del Colchón,
+presentados como casos de estudio: Anticipo (showroom inmobiliario 3D), A Mano, Miti-Miti, Pedidos Interactivos y Abajo del Colchón,
 más la colección **Vitrina** con 20 ejemplos de diseño (cartas, landings y apps).
 
 ## Estructura
 
 - `index.html` — portada, un `<article class="caso">` por proyecto, sobre mí y contacto.
 - `styles.css` — estilos (mobile-first, modo claro/oscuro automático con botón para cambiarlo).
-  Los colores están en variables al principio; cada proyecto tiene su acento (`--amano`, `--miti`, `--carta`, `--colchon`, `--vitrina`). El acento general (`--hi`), A Mano y Abajo del Colchón van en la gama de azules.
+  Los colores están en variables al principio; cada proyecto tiene su acento (`--anticipo`, `--amano`, `--miti`, `--carta`, `--colchon`, `--vitrina`). El acento general (`--hi`), A Mano y Abajo del Colchón van en la gama de azules.
 - `main.js` — botón de tema (se recuerda en el dispositivo), año, filtros de la Vitrina, aparición al hacer scroll
   y el **recorrido**: una bola que cae por un riel a medida que bajás, rebota en la marca de cada proyecto y toma
   su color. Las marcas se arman solas a partir de los `<article class="caso">` (número, título y `--acento`),
@@ -52,7 +52,7 @@ más la colección **Vitrina** con 20 ejemplos de diseño (cartas, landings y ap
 - **Vitrina:** cada ejemplo es un `<li class="muestra">` dentro de la sección `#vitrina`, con `data-tipo` (`carta`, `landing` o `app`)
   para los filtros. Las capturas de página completa están en `img/vitrina/` (vienen de `public/previews/` del repo `vitrina`).
   Si sumás uno, actualizá también el número de cada filtro.
-- **Clips en acción:** las vistas de cada proyecto (Pedidos Interactivos, A Mano, Miti-Miti y Abajo del Colchón) y las cartas
+- **Clips en acción:** las vistas de cada proyecto (Anticipo, Pedidos Interactivos, A Mano, Miti-Miti y Abajo del Colchón) y las cartas
   con armador de la Vitrina llevan un `<video class="clip">` encima de la captura: al pasar el mouse se ve el pedido armándose, y en el
   celular se reproduce solo cuando queda a la vista. Están en `img/clips/` (`.webm` y `.mp4`, ~8 s, sin audio); se graban
   con Playwright haciendo clic en el armador de cada sitio. Con "reducir movimiento" no se muestran.
