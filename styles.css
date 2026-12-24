@@ -868,7 +868,7 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; }
 }
 .recorrido.con-3d .bola { background: transparent; box-shadow: none; }
 
-/* En pantallas angostas queda como un indicador discreto en el borde derecho, sin etiquetas. */
+/* En pantallas angostas queda como un indicador discreto, sin etiquetas (en el celular, a la izquierda como en escritorio). */
 @media (max-width: 1359px) {
   .recorrido-marcas a { transform: translate(-50%, -50%); gap: 0; }
   .recorrido-marcas a::before { width: 5px; height: 5px; border-radius: 50%; background: var(--line); }
@@ -877,7 +877,7 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; }
   .marca-num, .marca-nombre { display: none; }
 }
 @media (max-width: 719px) {
-  .recorrido { right: 14px; top: 80px; bottom: 24px; }
+  .recorrido { right: auto; left: 8px; top: 80px; bottom: 24px; }
   .recorrido-marcas a { pointer-events: none; }
   .bola { width: 10px; height: 10px; margin: -5px 0 0 -5px; box-shadow: none; }
 }
