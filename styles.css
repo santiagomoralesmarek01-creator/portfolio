@@ -13,6 +13,7 @@
   --carta: #2e5e4e;
   --vitrina: #4b45b8;
   --anticipo: #5a3d9e;
+  --scrolly: #a8481b;
 
   --sombra: 0 1px 2px rgb(23 21 15 / .06), 0 18px 50px -20px rgb(23 21 15 / .28);
 
@@ -38,6 +39,7 @@
     --carta: #7bbfa5;
     --vitrina: #a9a3f5;
     --anticipo: #bba4ff;
+    --scrolly: #f2a06b;
     --sombra: 0 1px 2px rgb(0 0 0 / .3), 0 18px 50px -20px rgb(0 0 0 / .7);
     color-scheme: dark;
   }
@@ -55,6 +57,7 @@
   --carta: #7bbfa5;
   --vitrina: #a9a3f5;
   --anticipo: #bba4ff;
+  --scrolly: #f2a06b;
   --sombra: 0 1px 2px rgb(0 0 0 / .3), 0 18px 50px -20px rgb(0 0 0 / .7);
   color-scheme: dark;
 }
@@ -630,6 +633,14 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; }
   color: var(--ink-soft);
 }
 .muestra-detalle li { padding: 5px 0; border-top: 1px solid var(--line); }
+
+/* Scrollytelling: tarjetas apaisadas que abren cada demo; tres por fila en escritorio. */
+@media (min-width: 1000px) { .muestras-scroll { grid-template-columns: repeat(3, 1fr); } }
+.muestras-scroll .muestra-vista { aspect-ratio: 16 / 10; }
+.muestras-scroll .muestra-vista img,
+.muestras-scroll .muestra:hover .muestra-vista img { object-position: 50% 50%; transition: none; }
+.muestras-scroll .muestra-vista .clip { object-position: 50% 50%; }
+.muestra-abrir { margin: 0; font-size: 15px; }
 
 .vitrina-nota {
   margin: 40px 0 0;
