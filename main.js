@@ -71,7 +71,7 @@ filtros?.addEventListener("click", (ev) => {
   if (!boton) return;
   const filtro = boton.dataset.filtro;
   filtros.querySelectorAll("[data-filtro]").forEach((b) => b.setAttribute("aria-pressed", String(b === boton)));
-  document.querySelectorAll(".muestra").forEach((m) => {
+  document.querySelectorAll("#vitrina .muestra").forEach((m) => {
     m.hidden = filtro !== "todos" && m.dataset.tipo !== filtro;
   });
   // animaciones.js muestra las tarjetas que aparecen y recalcula las posiciones.
